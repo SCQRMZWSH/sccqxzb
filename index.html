@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>伤残城：群雄争霸</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: radial-gradient(circle at top, #1d2333, #0a0d14 70%);
+    color: #e8eefc;
+  }
+
+  /* ---------- 标题 ---------- */
+  h1 {
+    font-size: 34px;
+    letter-spacing: 4px;
+    color: #ffd76a;
+    text-shadow: 0 0 18px rgba(255, 215, 106, .35);
+    text-align: center;
+  }
+
+  /* ---------- 桌面展示 ---------- */
+  .tableau {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 24px;
+    background: rgba(18, 26, 45, .85);
+    border: 1px solid #2e4675;
+    border-radius: 10px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .row-label {
+    width: 38px;
+    flex: 0 0 38px;
+    font-size: 13px;
+    color: #8fa6cc;
+    text-align: right;
+  }
+
+  .row-cards {
+    display: flex;
+    gap: 10px;
+  }
+
+  /* 人口计数 7/7 */
+  .pop-counter {
+    align-self: flex-end;
+    font-size: 13px;
+    color: #9fb6dd;
+    padding-right: 4px;
+  }
+
+  /* ---------- 角色卡（竖长方形） ---------- */
+  .card {
+    position: relative;
+    width: 84px;
+    height: 150px;
+    border-radius: 4px;              /* 四个角半径 4 像素 */
+    border: 2px solid;               /* 深色边框 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    text-align: center;
+    user-select: none;
+    overflow: hidden;
+  }
+
+  .card .pos    { position: absolute; top: 3px; right: 5px; font-size: 11px; line-height: 1; }
+  .card .stars  { font-size: 11px; line-height: 1; letter-spacing: 1px; }
+  .card .name   { font-size: 13px; font-weight: bold; line-height: 1.15; word-break: break-all; }
+  .card .cost   { font-size: 11px; line-height: 1; }
+  .card .trait  { font-size: 11px; line-height: 1.1; word-break: break-all; }
+  .card .divider { width: 90%; height: 0; border-top: 1px dashed currentColor; opacity: .45; margin: 2px 0; }
+  .card .power  { font-size: 11px; line-height: 1.1; font-weight: bold; }
+
+  /* 空位 */
+  .empty {
+    width: 84px;
+    height: 150px;
+    border-radius: 4px;
+    border: 1px dashed #2e4675;
+    background: rgba(255, 255, 255, .02);
+  }
+
+  /* 拖拽相关 */
+  .card { cursor: grab; }
+  .card:active { cursor: grabbing; }
+  .card.dragging { opacity: .35; }
+  .empty.drag-over, .card.drag-over { outline: 2px solid #ffd76a; outline-offset: 2px; }
+
+  /* ---------- COST 配色（浅色填充 + 深色边框） ---------- */
+  .cost1  { background: #d9dde3; border-color: #5b6572; color: #2b313a; }  /* 灰 */
+  .cost2  { background: #c8f0cf; border-color: #2f7a45; color: #1d4a2b; }  /* 绿 */
+  .cost3  { background: #c6dcff; border-color: #2c5aa0; color: #16325c; }  /* 蓝 */
+  .cost5  { background: #e2ccff; border-color: #6b3fa0; color: #3a1f5c; }  /* 紫 */
+  .cost7  { background: #ffd9b3; border-color: #a05a1f; color: #5c3210; }  /* 橙 */
+  .cost11 { background: #ffc6c6; border-color: #a02c2c; color: #5c1414; }  /* 红 */
+
+  /* ---------- 按钮 ---------- */
+  .actions {
+    display: flex;
+    gap: 18px;
+  }
+
+  .btn {
+    min-width: 150px;
+    padding: 12px 26px;
+    border-radius: 4px;              /* 四个角半径 4 像素 */
+    border: 2px solid #3f5f99;
+    background: linear-gradient(#2c4a82, #1c3159);
+    color: #e8eefc;
+    font-size: 16px;
+    font-family: inherit;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: .15s;
+  }
+
+  .btn:hover { filter: brightness(1.2); }
+  .btn:active { transform: translateY(1px); }
+
+  /* ---------- 选关界面 ---------- */
+  .screen { display: none; }
+  .screen.active { display: flex; }
+  #gameScreen.active { display: flex; flex-direction: column; }
+  #levelSelect.active { display: flex; flex-direction: row; }
+  #tacticSelect.active { display: flex; flex-direction: column; }
+
+  #levelSelect {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+    gap: 18px;
+    align-items: stretch;
+    background: radial-gradient(circle at top, #1d2333, #0a0d14 70%);
+    z-index: 10;
+  }
+
+  /* 返回按钮（箭头形：左侧为尖角，角半径 4px） */
+  .back-btn {
+    align-self: flex-start;
+    margin-left: 26px;
+    height: 42px;
+    padding: 0 18px 0 26px;
+    border: 2px solid #3f5f99;
+    border-left: none;
+    border-radius: 0 4px 4px 0;
+    background: linear-gradient(90deg, #22385f, #1c3159);
+    color: #e8eefc;
+    font-size: 14px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    cursor: pointer;
+    position: relative;
+    transition: .15s;
+  }
+  .back-btn:hover { filter: brightness(1.2); }
+
+  /* 左侧箭头尖：用伪元素拼一个左指三角形，尖端带 4px 圆角效果 */
+  .back-btn::before {
+    content: "";
+    position: absolute;
+    left: -21px;
+    top: 50%;
+    width: 30px;
+    height: 30px;
+    transform: translateY(-50%) rotate(45deg);
+    background: linear-gradient(135deg, #2c4a82, #1c3159);
+    border-left: 2px solid #3f5f99;
+    border-bottom: 2px solid #3f5f99;
+    border-radius: 0 0 0 4px;
+  }
+
+  /* 左侧 1/4 */
+  .select-left {
+    flex: 0 0 25%;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+
+  /* 菱形+长方形的按钮 */
+  .diamond-btn {
+    position: relative;
+    height: 54px;
+    margin-left: 26px;
+    border: 2px solid #3f5f99;
+    border-radius: 0 4px 4px 0;
+    background: linear-gradient(90deg, #22385f, #1c3159);
+    color: #e8eefc;
+    font-size: 14px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .diamond-btn:hover { filter: brightness(1.2); }
+
+  /* 左端菱形 */
+  .diamond-btn::before {
+    content: "";
+    position: absolute;
+    left: -26px;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%) rotate(45deg);
+    background: linear-gradient(135deg, #2c4a82, #1c3159);
+    border: 2px solid #3f5f99;
+    border-radius: 4px;
+  }
+
+  /* 菱形里的图标 */
+  .diamond-btn .icon {
+    position: absolute;
+    left: -26px;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* 右侧 3/4 */
+  .select-right {
+    flex: 1 1 75%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 4px;
+  }
+
+  /* 难度大按钮 */
+  .difficulty-btn {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 150px;
+    border: 2px solid #3f5f99;
+    border-radius: 4px;
+    background: linear-gradient(#1a2a4d, #101d3a);
+    color: #e8eefc;
+    font-family: inherit;
+    cursor: pointer;
+    overflow: hidden;
+    text-align: left;
+    padding: 0;
+    transition: .15s;
+  }
+  .difficulty-btn:hover { filter: brightness(1.15); }
+
+  .diff-left {
+    flex: 0 0 40%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-right: 2px solid #2e4675;
+    padding: 8px;
+  }
+  .diff-num {
+    font-size: 68px;
+    font-weight: bold;
+    line-height: 1;
+    color: #ffd76a;
+  }
+  .diff-name {
+    font-size: 20px;
+    margin-top: 4px;
+    letter-spacing: 2px;
+  }
+
+  .diff-right {
+    flex: 1 1 60%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 18px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #c9d8f2;
+  }
+
+  /* 难度选中态 */
+  .difficulty-btn.selected {
+    border-color: #ffd76a;
+    box-shadow: 0 0 0 2px rgba(255, 215, 106, .35), 0 0 18px rgba(255, 215, 106, .25);
+  }
+
+  /* 右下角确定按钮（选关界面） */
+  .confirm-btn {
+    position: fixed;
+    right: 28px;
+    bottom: 28px;
+    min-width: 120px;
+    height: 44px;
+    border-radius: 4px;
+    border: 2px solid #a8842c;
+    background: linear-gradient(#8a6a1f, #5c4512);
+    color: #fff4cf;
+    font-size: 16px;
+    font-family: inherit;
+    letter-spacing: 2px;
+    cursor: pointer;
+    z-index: 20;
+    animation: confirmFlash 2s ease-in-out infinite;
+  }
+  @keyframes confirmFlash {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 215, 106, 0); filter: brightness(1); }
+    50% { box-shadow: 0 0 14px 4px rgba(255, 215, 106, .65); filter: brightness(1.25); }
+  }
+
+  /* ---------- 核心计策选择界面 ---------- */
+  #tacticSelect {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    background: radial-gradient(circle at top, #1d2333, #0a0d14 70%);
+    z-index: 15;
+  }
+  .tactic-title {
+    font-size: 24px;
+    letter-spacing: 3px;
+    color: #ffd76a;
+    text-shadow: 0 0 14px rgba(255, 215, 106, .3);
+  }
+  .tactic-cards {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+    justify-content: center;
+  }
+  .tactic-card {
+    width: 210px;
+    min-height: 340px;
+    border-radius: 10px;
+    border: 2px solid #2e4675;
+    background: linear-gradient(#1a2a4d, #0f1a33);
+    color: #e8eefc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px;
+    gap: 10px;
+    cursor: pointer;
+    transition: transform .15s, border-color .15s, box-shadow .15s;
+    text-align: center;
+  }
+  .tactic-card:hover { border-color: #4a6ba8; }
+  .tactic-card.selected {
+    transform: scale(1.06);
+    border-color: #ffd76a;
+    box-shadow: 0 0 0 2px rgba(255, 215, 106, .35), 0 0 22px rgba(255, 215, 106, .35);
+  }
+  .tactic-icon { font-size: 40px; line-height: 1; }
+  .tactic-name { font-size: 17px; font-weight: bold; color: #ffd76a; letter-spacing: 1px; }
+  .tactic-divider { width: 86%; height: 0; border-top: 1px solid #2e4675; margin: 2px 0; }
+  .tactic-desc { font-size: 14px; line-height: 1.6; color: #c9d8f2; flex: 1 1 auto; }
+  .tactic-reward { font-size: 13px; line-height: 1.5; color: #8fe0b0; }
+  .tactic-confirm {
+    min-width: 160px;
+    height: 46px;
+    border-radius: 4px;
+    border: 2px solid #3f5f99;
+    background: linear-gradient(#2c4a82, #1c3159);
+    color: #e8eefc;
+    font-size: 16px;
+    font-family: inherit;
+    letter-spacing: 2px;
+    cursor: not-allowed;
+    opacity: .35;
+    transition: .15s;
+  }
+  .tactic-confirm.enabled {
+    cursor: pointer;
+    opacity: 1;
+    border-color: #a8842c;
+    background: linear-gradient(#8a6a1f, #5c4512);
+    color: #fff4cf;
+  }
+
+  /* ---------- 0.1.2 游戏主界面 ---------- */
+  #gameScreen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    flex-direction: column;
+    background: radial-gradient(circle at top, #1d2333, #0a0d14 70%);
+    z-index: 12;
+    padding: 10px 14px;
+    gap: 10px;
+    overflow: hidden;
+  }
+  #gameScreen > .game-top { margin-bottom: 20px; }
+  #gameScreen.active { display: flex; flex-direction: column; }
+  #gameScreen > .game-top { flex: 0 0 auto; }
+  #gameScreen > .game-mid { flex: 1 1 0; min-height: 0; }
+  #gameScreen > .game-bottom { flex: 0 0 auto; }
+
+  /* 上方 */
+  .game-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    flex: 0 0 auto;
+  }
+  .top-center {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .game-top .stage-no { font-size: 20px; font-weight: bold; color: #ffd76a; min-width: 64px; }
+  .game-top .stage-track { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #ffd76a; }
+  .dot.win { background: #4ade80; }
+  .dot.lose { background: #ff6b6b; }
+  .dot.cur { background: #ffffff; box-shadow: 0 0 8px rgba(255,255,255,.7); }
+  .dot.next { background: #ffd76a; opacity: .55; }
+  .dot-line { width: 18px; height: 2px; background: #2e4675; }
+  .game-top .hp-box { display: flex; align-items: center; gap: 6px; font-size: 16px; color: #ff9d9d; }
+
+  /* 中间 */
+  .game-mid {
+    flex: 1 1 0;
+    display: flex;
+    gap: 12px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .game-col-left { flex: 0 0 150px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .game-col-center { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
+  .game-col-right { flex: 0 0 150px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+
+  /* 羁绊条目：菱形 + 长方形，长方形宽=菱形对角线 */
+  .trait-item {
+    position: relative;
+    height: 40px;
+    margin-left: 20px;
+    border: 2px solid #3f5f99;
+    border-radius: 0 4px 4px 0;
+    background: linear-gradient(90deg, #22385f, #1c3159);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    line-height: 1.15;
+    color: #e8eefc;
+    padding-left: 2px;
+  }
+  .trait-item::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%) rotate(45deg);
+    background: linear-gradient(135deg, #2c4a82, #1c3159);
+    border: 2px solid #3f5f99;
+    border-radius: 4px;
+  }
+  .trait-item .trait-icon {
+    position: absolute;
+    left: -20px;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* 出战席 */
+  .board-area { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .board-row { display: flex; align-items: center; gap: 8px; }
+  .board-row .row-label { width: 34px; flex: 0 0 34px; font-size: 12px; color: #8fa6cc; text-align: right; }
+  .board-row .row-cards { display: flex; gap: 6px; flex-wrap: wrap; }
+  .board-row .empty { width: 62px; height: 112px; }
+  .pop-bar { font-size: 23px; color: #e8eefc; text-align: center; width: 100%; letter-spacing: 1px; align-self: center; }
+
+  /* 备战席 */
+  .bench-area { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bench-slot {
+    width: 62px;
+    height: 112px;
+    border-radius: 4px;
+    border: 1px dashed #2e4675;
+    background: rgba(255,255,255,.02);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .bench-card {
+    width: 62px;
+    height: 112px;
+    border-radius: 4px;
+    border: 2px solid;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1px;
+    text-align: center;
+    font-size: 9px;
+    padding: 4px 2px 4px;
+    cursor: grab;
+    position: relative;
+    overflow: visible;
+  }
+  .bench-card .b-pos    { position: absolute; top: 2px; right: 3px; font-size: 9px; line-height: 1; }
+  .bench-card .b-stars  { font-size: 8px; line-height: 1; letter-spacing: .5px; margin-top: 6px; }
+  .bench-card .b-name   { font-weight: bold; font-size: 9px; line-height: 1.1; word-break: break-all; }
+  .bench-card .b-cost   { font-size: 8px; line-height: 1; }
+  .bench-card .b-trait  { font-size: 8px; line-height: 1.1; word-break: break-all; }
+  .bench-card .b-divider { width: 88%; height: 0; border-top: 1px dashed currentColor; opacity: .45; margin: 1px 0; }
+  .bench-card .b-power  { font-size: 9px; line-height: 1.1; color: #000; background: #fff; font-weight: bold; margin-top: 1px; padding: 0 2px; border-radius: 2px; letter-spacing: 0; }
+
+  /* 右侧道具/装备 */
+  .item-area { display: flex; flex-wrap: wrap; gap: 6px; }
+  .equip-area { display: grid; grid-template-columns: repeat(2, 40px); gap: 6px; }
+  .cell {
+    width: 40px; height: 40px;
+    border-radius: 4px;
+    border: 1px solid #2e4675;
+    background: rgba(255,255,255,.03);
+  }
+  .area-divider { width: 100%; height: 0; border-top: 1px solid #2e4675; margin: 4px 0; }
+  .area-label { font-size: 11px; color: #8fa6cc; }
+
+  /* 下方 */
+  .game-bottom {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    height: 118px;
+    min-height: 118px;
+    max-height: 118px;
+    overflow: hidden;
+  }
+  .level-box {
+    flex: 0 0 150px;
+    height: 100%;
+    border: 2px solid #2e4675;
+    border-radius: 4px;
+    background: #101d3a;
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-size: 12px;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .level-box:hover { filter: brightness(1.15); }
+  .level-box .lv { font-size: 16px; font-weight: bold; color: #ffd76a; }
+  .level-box .xp { color: #9fb6dd; }
+  .bench-slot-row {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .shop-box {
+    flex: 0 0 150px;
+    width: 150px;
+    height: 100%;
+    border: 2px solid #2e4675;
+    border-radius: 4px;
+    background: #101d3a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 14px;
+    color: #ffd76a;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .shop-box:hover { filter: brightness(1.15); }
+  .fight-btn {
+    flex: 0 0 110px;
+    width: 110px;
+    height: 100%;
+    border-radius: 4px;
+    border: 2px solid #a02c2c;
+    background: linear-gradient(#8a1f1f, #5c1212);
+    color: #ffe0e0;
+    font-size: 18px;
+    font-family: inherit;
+    letter-spacing: 3px;
+    cursor: pointer;
+  }
+  .fight-btn:hover { filter: brightness(1.2); }
+
+  /* 退出确认提示 */
+  /* 退出确认提示 */
+  .toast {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: #2a1a1a;
+    border: 1px solid #a02c2c;
+    color: #ffd0d0;
+    padding: 20px 24px;
+    border-radius: 6px;
+    font-size: 15px;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    min-width: 300px;
+    text-align: center;
+  }
+  .toast.show { display: flex; }
+  .toast-actions { display: flex; gap: 14px; }
+  .toast-actions button {
+    min-width: 90px;
+    height: 38px;
+    border-radius: 4px;
+    font-size: 15px;
+    font-family: inherit;
+    cursor: pointer;
+    border: 2px solid;
+  }
+  .toast-confirm { border-color: #a02c2c; background: linear-gradient(#8a1f1f, #5c1212); color: #ffe0e0; }
+  .toast-cancel  { border-color: #2f7a45; background: linear-gradient(#1f8a4a, #125c2e); color: #e0ffe8; }
+  .toast-actions button:hover { filter: brightness(1.2); }
+
+  /* ---------- 0.1.10 战斗箭头 ---------- */
+  .battle-units-layer, .battle-arrows-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .battle-arrows-layer { z-index: 5; overflow: visible; }
+  .attack-arrow { transition: opacity .15s; }
+  .battle-countdown {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 20px;
+    color: #fff;
+    background: rgba(0, 0, 0, .65);
+    padding: 10px 20px;
+    border-radius: 6px;
+    z-index: 10;
+    display: none;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .battle-countdown.show { display: block; }
+
+  /* ---------- 结算界面 ---------- */
+  #resultScreen, #statsScreen, #finalScreen {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at top, #1d2333, #0a0d14 70%);
+    z-index: 28;
+    padding: 24px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  #resultScreen.active, #statsScreen.active, #finalScreen.active {
+    display: flex;
+  }
+  .result-title {
+    font-size: 38px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-shadow: 0 0 18px rgba(255, 215, 106, .35);
+  }
+  .result-title.win  { color: #ffd76a; }
+  .result-title.lose { color: #c9d8f2; text-shadow: none; }
+
+  .result-row {
+    display: flex;
+    gap: 18px;
+    width: min(900px, 92vw);
+  }
+  .result-col {
+    flex: 1 1 0;
+    border: 1px solid #2e4675;
+    border-radius: 6px;
+    background: rgba(16, 29, 58, .85);
+    padding: 14px 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #c9d8f2;
+    text-align: left;
+  }
+  .result-col .col-label {
+    font-size: 13px;
+    color: #8fa6cc;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #2e4675;
+    padding-bottom: 4px;
+  }
+  .result-hp-change { font-size: 20px; font-weight: bold; color: #ff9d9d; }
+
+  .result-actions { display: flex; gap: 16px; margin-top: 6px; }
+  .result-actions button, .final-back-btn {
+    min-width: 140px;
+    height: 44px;
+    border-radius: 4px;
+    border: 2px solid #3f5f99;
+    background: linear-gradient(#2c4a82, #1c3159);
+    color: #e8eefc;
+    font-size: 15px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    cursor: pointer;
+  }
+  .result-actions button:hover, .final-back-btn:hover { filter: brightness(1.2); }
+
+  /* ---------- 数据统计界面 ---------- */
+  .stats-tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .stats-tab {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 4px;
+    border: 2px solid #3f5f99;
+    background: linear-gradient(#22385f, #1c3159);
+    color: #c9d8f2;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .stats-tab.active { border-color: #ffd76a; color: #ffd76a; }
+  .stats-bars {
+    width: min(860px, 92vw);
+    max-height: 52vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 4px;
+  }
+  .stat-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .stat-name { width: 120px; flex: 0 0 120px; text-align: right; white-space: nowrap; }
+  .stat-name.player { color: #6ee7a8; }
+  .stat-name.enemy  { color: #ff7b7b; }
+  .stat-bar-track {
+    flex: 1 1 auto;
+    height: 16px;
+    background: #0f1a33;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid #2e4675;
+  }
+  .stat-bar-fill { height: 100%; background: linear-gradient(90deg, #3f5f99, #8fa6cc); }
+  .stat-value { width: 70px; flex: 0 0 70px; color: #c9d8f2; font-size: 12px; }
+  .stats-empty { color: #8fa6cc; font-size: 14px; text-align: center; padding: 20px; }
+
+  /* ---------- 最终结算界面 ---------- */
+  #finalScreen .final-title {
+    font-size: 44px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    text-align: center;
+    line-height: 1.3;
+  }
+  #finalScreen .final-title.win { color: #ffd76a; text-shadow: 0 0 20px rgba(255, 215, 106, .4); }
+  #finalScreen .final-title.lose { color: #c9d8f2; }
+
+  /* ---------- 0.1.8 战场 ---------- */
+  .battlefield-wrap {
+    display: none;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+  }
+  .battlefield {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 200px;
+    background: rgba(0, 0, 0, .3);
+    border: 1px solid #2e4675;
+    border-radius: 4px;
+    overflow: visible;
+  }
+  .battle-unit {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .unit-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+  }
+  .battle-unit.player .unit-dot { background: #4ade80; box-shadow: 0 0 6px rgba(74,222,128,.6); }
+  .battle-unit.enemy  .unit-dot { background: #ff6b6b; box-shadow: 0 0 6px rgba(255,107,107,.6); }
+  .unit-hp-bar, .unit-resource-bar {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 8px;
+    border: 1px solid #fff;
+    background: #333;
+    box-sizing: border-box;
+  }
+  .unit-hp-bar       { bottom: calc(100% + 13px); }
+  .unit-resource-bar { bottom: calc(100% + 3px); }
+  .unit-hp-fill       { height: 100%; background: #4ade80; }
+  .unit-resource-fill { height: 100%; background: #6fbf73; }
+  .unit-hp-text, .unit-resource-text {
+    position: absolute;
+    left: calc(50% + 12px);
+    font-size: 9px;
+    color: #fff;
+    white-space: nowrap;
+    line-height: 8px;
+    text-shadow: 0 0 2px #000;
+  }
+  .unit-hp-text       { bottom: calc(100% + 13px); }
+  .unit-resource-text { bottom: calc(100% + 3px); }
+  .unit-name {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #fff;
+    white-space: nowrap;
+    line-height: 1;
+    text-shadow: 0 0 3px #000;
+  }
+  .unit-stars {
+    position: absolute;
+    top: calc(100% + 16px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px;
+    color: #ffd76a;
+    white-space: nowrap;
+    line-height: 1;
+    text-shadow: 0 0 3px #000;
+  }
+
+  /* ---------- 0.1.4 商店窗口 ---------- */
+  #shopWindow {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: rgba(12, 20, 38, .97);
+    border-bottom: 2px solid #3f5f99;
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  }
+  #shopWindow.open { display: flex; }
+
+  .shop-cards { display: flex; gap: 10px; justify-content: center; }
+  .shop-slot-empty {
+    width: 96px;
+    height: 158px;
+    border-radius: 4px;
+    border: 1px dashed #2e4675;
+    background: rgba(255,255,255,.02);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 商店卡：结构比棋盘卡多一行“其他羁绊” */
+  .shop-card {
+    position: relative;
+    width: 96px;
+    height: 158px;
+    border-radius: 4px;
+    border: 2px solid;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    text-align: center;
+    user-select: none;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .shop-card:hover { filter: brightness(1.12); transform: translateY(-2px); }
+  .shop-card .pos    { position: absolute; top: 3px; right: 5px; font-size: 11px; line-height: 1; }
+  .shop-card .stars  { font-size: 11px; line-height: 1; letter-spacing: 1px; }
+  .shop-card .name   { font-size: 12px; font-weight: bold; line-height: 1.15; word-break: break-all; }
+  .shop-card .cost   { font-size: 11px; line-height: 1; }
+  .shop-card .trait  { font-size: 11px; line-height: 1.1; word-break: break-all; }
+  .shop-card .divider { width: 90%; height: 0; border-top: 1px dashed currentColor; opacity: .45; margin: 2px 0; }
+  .shop-card .extra  { font-size: 11px; line-height: 1.1; }
+
+  .shop-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .shop-prob { font-size: 12px; color: #9fb6dd; letter-spacing: .5px; }
+  .shop-prob .prob-c1  { color: #d9dde3; }  /* 浅灰白 */
+  .shop-prob .prob-c2  { color: #a8e6b4; }  /* 浅绿 */
+  .shop-prob .prob-c3  { color: #a8c8ff; }  /* 浅蓝 */
+  .shop-prob .prob-c5  { color: #c9a8ff; }  /* 浅紫 */
+  .shop-prob .prob-c7  { color: #ffe08a; }  /* 浅黄 */
+  .shop-prob .prob-c11 { color: #ff9d9d; }  /* 浅红 */
+  .shop-actions { display: flex; gap: 8px; margin-left: auto; }
+  .shop-actions button {
+    height: 34px;
+    border-radius: 4px;
+    border: 2px solid #3f5f99;
+    background: linear-gradient(#2c4a82, #1c3159);
+    color: #e8eefc;
+    font-size: 13px;
+    font-family: inherit;
+    padding: 0 12px;
+    cursor: pointer;
+  }
+  .shop-actions button:hover { filter: brightness(1.2); }
+  .shop-actions .lock-btn.locked { border-color: #a8842c; color: #ffd76a; }
+
+  /* 备战席卡（可拖拽） */
+  .bench-card { cursor: grab; }
+  .bench-card:active { cursor: grabbing; }
+  .bench-card.dragging { opacity: .35; }
+  .bench-card.drag-over, .bench-slot.drag-over, .board-row .empty.drag-over { outline: 2px solid #ffd76a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <div class="screen active" id="startScreen" style="flex-direction:column;align-items:center;gap:28px;">
+
+  <!-- ① 标题 -->
+  <h1>伤残城：群雄争霸</h1>
+
+  <!-- ② 游戏桌面展示 -->
+  <section class="tableau" aria-label="游戏桌面展示">
+    <div class="pop-counter">7/7</div>
+
+    <!-- 前排 -->
+    <div class="row" data-side="front">
+      <span class="row-label">前排</span>
+      <div class="row-cards">
+        <div class="empty" aria-label="空位"></div>
+        <div class="empty" aria-label="空位"></div>
+
+        <!-- ⭐ 伤残 | C7 | 伤残造物 -->
+        <div class="card cost7" data-pos="front" data-power="120">
+          <span class="pos">↑</span>
+          <span class="stars">⭐</span>
+          <span class="name">伤残</span>
+          <span class="cost">COST7</span>
+          <span class="trait">伤残造物</span>
+          <span class="divider"></span>
+          <span class="power">↑×120%</span>
+        </div>
+
+        <!-- ⭐⭐ 厄凛娜斯 | C5 | 伤残造物 -->
+        <div class="card cost5" data-pos="both" data-power="250">
+          <span class="pos">◈</span>
+          <span class="stars">⭐⭐</span>
+          <span class="name">厄凛娜斯</span>
+          <span class="cost">COST5</span>
+          <span class="trait">伤残造物</span>
+          <span class="divider"></span>
+          <span class="power">↑×250%</span>
+        </div>
+
+        <div class="empty" aria-label="空位"></div>
+        <div class="empty" aria-label="空位"></div>
+      </div>
+    </div>
+
+    <!-- 后排 -->
+    <div class="row" data-side="back">
+      <span class="row-label">后排</span>
+      <div class="row-cards">
+        <div class="empty" aria-label="空位"></div>
+
+        <!-- ⭐⭐⭐⭐ 伤残造物小兵 | C1 | 伤残造物 -->
+        <div class="card cost1" data-pos="both" data-power="400">
+          <span class="pos">◈</span>
+          <span class="stars">⭐⭐⭐⭐</span>
+          <span class="name">伤残造物小兵</span>
+          <span class="cost">COST1</span>
+          <span class="trait">伤残造物</span>
+          <span class="divider"></span>
+          <span class="power">↓×400%</span>
+        </div>
+
+        <!-- ⭐ 抹除者 | COST11 | 抹除界卫 -->
+        <div class="card cost11" data-pos="back" data-power="100">
+          <span class="pos">↓</span>
+          <span class="stars">⭐</span>
+          <span class="name">抹除者</span>
+          <span class="cost">COST11</span>
+          <span class="trait">抹除界卫</span>
+          <span class="divider"></span>
+          <span class="power">↓×100%</span>
+        </div>
+
+        <!-- ⭐⭐⭐⭐ 伤残造物小兵 | C1 | 伤残造物 -->
+        <div class="card cost1" data-pos="both" data-power="360">
+          <span class="pos">◈</span>
+          <span class="stars">⭐⭐⭐⭐</span>
+          <span class="name">伤残造物小兵</span>
+          <span class="cost">COST1</span>
+          <span class="trait">伤残造物</span>
+          <span class="divider"></span>
+          <span class="power">↓×360%</span>
+        </div>
+
+        <!-- ⭐⭐ 丽丝 | C2 | 悔感染者 -->
+        <div class="card cost2" data-pos="both" data-power="160">
+          <span class="pos">◈</span>
+          <span class="stars">⭐⭐</span>
+          <span class="name">丽丝</span>
+          <span class="cost">COST2</span>
+          <span class="trait">悔感染者</span>
+          <span class="divider"></span>
+          <span class="power">↓×160%</span>
+        </div>
+
+        <!-- ⭐ 海潇渊 | COST2 | 渗透人 -->
+        <div class="card cost2" data-pos="back" data-power="170">
+          <span class="pos">↓</span>
+          <span class="stars">⭐</span>
+          <span class="name">海潇渊</span>
+          <span class="cost">COST2</span>
+          <span class="trait">渗透人</span>
+          <span class="divider"></span>
+          <span class="power">↓×170%</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 两个占位按钮 -->
+  <div class="actions">
+    <button class="btn" type="button" id="singleBtn">单人游戏</button>
+    <button class="btn" type="button">联机对战</button>
+  </div>
+  </div><!-- /#startScreen -->
+
+  <!-- 选关界面 -->
+  <div class="screen" id="levelSelect">
+    <div class="select-left">
+      <button class="back-btn" type="button" id="backBtn">返回</button>
+      <button class="diamond-btn" type="button">
+        <span class="icon">⬆️</span>源初强化
+      </button>
+      <button class="diamond-btn" type="button">
+        <span class="icon">📃</span>历史记录
+      </button>
+    </div>
+
+    <div class="select-right">
+      <button class="difficulty-btn" type="button" id="difficultyBtn">
+        <div class="diff-left">
+          <div class="diff-num">0</div>
+          <div class="diff-name">普通级</div>
+        </div>
+        <div class="diff-right">
+          <div>①敌人难度+0</div>
+          <div>②初始拥有7至现</div>
+          <div>③装备可以随时拆卸</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- 核心计策三选一界面 -->
+  <div class="screen" id="tacticSelect">
+    <div class="tactic-title">请选择你的核心计策</div>
+    <div class="tactic-cards" id="tacticCards"></div>
+    <button class="tactic-confirm" type="button" id="tacticConfirmBtn" disabled>确定</button>
+  </div>
+
+  <!-- 0.1.2 游戏主界面 -->
+  <div class="screen" id="gameScreen">
+    <!-- 上方 -->
+    <div class="game-top">
+      <button class="back-btn" type="button" id="gameExitBtn" style="position:absolute;left:40px;top:10px;">退出</button>
+      <div class="top-center">
+        <div class="stage-no" id="stageNo">1-1</div>
+        <div class="stage-track" id="stageTrack"></div>
+        <div class="hp-box">❤️ <span id="gameHp">100</span>/100</div>
+      </div>
+    </div>
+
+    <!-- 中间 -->
+    <div class="game-mid">
+      <!-- 左：羁绊 -->
+      <div class="game-col-left" id="traitList"></div>
+
+      <!-- 中：出战席 -->
+      <div class="game-col-center">
+        <div class="board-area" id="boardArea">
+          <div class="pop-bar" id="popBar">0 / 3</div>
+          <div class="board-row" data-side="front">
+            <span class="row-label">前排</span>
+            <div class="row-cards" id="frontRow">
+              <div class="empty"></div><div class="empty"></div><div class="empty"></div><div class="empty"></div>
+            </div>
+          </div>
+          <div class="board-row" data-side="back">
+            <span class="row-label">后排</span>
+            <div class="row-cards" id="backRow">
+              <div class="empty"></div><div class="empty"></div><div class="empty"></div><div class="empty"></div>
+            </div>
+          </div>
+        </div>
+        <div class="battlefield-wrap" id="battlefieldWrap">
+          <div class="battlefield" id="battlefield">
+            <div class="battle-units-layer" id="battleUnitsLayer"></div>
+            <svg class="battle-arrows-layer" id="battleArrowsLayer" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+            <div class="battle-countdown" id="battleCountdown"></div>
+          </div>
+        </div>
+      </div>
+      <!-- 这里真的缺一个div么？？？ -->
+
+      <!-- 右：道具 & 装备 -->
+      <div class="game-col-right">
+        <div class="area-label">道具</div>
+        <div class="item-area" id="itemArea">
+          <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        </div>
+        <div class="area-divider"></div>
+        <div class="area-label">装备</div>
+        <div class="equip-area" id="equipArea">
+          <div class="cell"></div><div class="cell"></div>
+          <div class="cell"></div><div class="cell"></div>
+          <div class="cell"></div><div class="cell"></div>
+          <div class="cell"></div><div class="cell"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下方 -->
+    <div class="game-bottom">
+      <button class="level-box" type="button" id="levelBtn">
+        <div class="lv" id="levelLv">Lv.3</div>
+        <div class="xp" id="levelBuyXp">🔯4→4XP</div>
+        <div class="xp" id="levelXpBar">0/4XP</div>
+      </button>
+      <div class="bench-slot-row" id="benchRow"></div>
+      <button class="shop-box" type="button" id="shopBox">商店<br>🔯7</button>
+      <button class="fight-btn" type="button" id="fightBtn">开战</button>
+    </div>
+  </div>
+
+  <!-- 0.1.10 战斗结算界面 -->
+  <div class="screen" id="resultScreen">
+    <div class="result-title" id="resultTitle">战斗胜利</div>
+    <div class="result-row">
+      <div class="result-col">
+        <div class="col-label">剩余血量变化</div>
+        <div class="result-hp-change" id="resultHpChange">100-0→❤️100</div>
+      </div>
+      <div class="result-col">
+        <div class="col-label">伤害明细</div>
+        <div id="resultDamageDetail">无</div>
+      </div>
+    </div>
+    <div class="result-row">
+      <div class="result-col">
+        <div class="col-label">收获</div>
+        <div id="resultReward"></div>
+      </div>
+      <div class="result-col">
+        <div class="col-label">至现明细</div>
+        <div id="resultGoldDetail"></div>
+      </div>
+    </div>
+    <div class="result-actions">
+      <button type="button" id="statsBtn">数据统计</button>
+      <button type="button" id="resultConfirmBtn">确定</button>
+    </div>
+  </div>
+
+  <!-- 0.1.10 数据统计界面 -->
+  <div class="screen" id="statsScreen">
+    <div class="stats-tabs">
+      <button class="stats-tab" type="button" data-stat="damageDealt">输出</button>
+      <button class="stats-tab" type="button" data-stat="damageTaken">承伤</button>
+      <button class="stats-tab" type="button" data-stat="healing">治疗</button>
+      <button class="stats-tab" type="button" data-stat="resourceReduced">资源削减</button>
+      <button class="stats-tab" type="button" data-stat="resourceRestored">资源恢复</button>
+    </div>
+    <div class="stats-bars" id="statsBars"></div>
+    <button class="result-actions" type="button" id="statsBackBtn">返回</button>
+  </div>
+
+  <!-- 0.1.10 最终结算界面 -->
+  <div class="screen" id="finalScreen">
+    <div class="final-title" id="finalTitle">你赢了！评级：</div>
+    <button class="final-back-btn" type="button" id="finalBackBtn">返回封面</button>
+  </div>
+
+  <!-- 0.1.4 商店窗口 -->
+  <div id="shopWindow">
+    <div class="shop-cards" id="shopCards"></div>
+    <div class="shop-bottom">
+      <div class="shop-prob" id="shopProb"></div>
+      <div class="shop-actions">
+        <button class="lock-btn" type="button" id="lockBtn">锁定</button>
+        <button type="button" id="refreshBtn">刷新🔯2</button>
+        <button type="button" id="closeShopBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="exitToast">
+    <div>是否退出？你的游戏进度不会保留</div>
+    <div class="toast-actions">
+      <button class="toast-confirm" type="button" id="exitConfirmBtn">确定</button>
+      <button class="toast-cancel" type="button" id="exitCancelBtn">取消</button>
+    </div>
+  </div>
+
+  <script>
+    // ---- 伤残城：群雄争霸 —— 封面拖拽 ----
+    let dragSrc = null;
+
+    // 根据卡当前所在行和 data-pos 计算底部强度显示
+    function updatePower(card) {
+      const row = card.closest('.row');
+      const isFront = row && row.dataset.side === 'front';
+      const posType = card.dataset.pos;          // front / back / both
+      const basePower = parseInt(card.dataset.power, 10) || 0;
+
+      let arrow, value, zero = false;
+      if (posType === 'both') {
+        arrow = isFront ? '↑' : '↓';
+        value = basePower;
+      } else if (posType === 'front') {
+        if (isFront) { arrow = '↑'; value = basePower; }
+        else { arrow = '↓'; value = 0; zero = true; }
+      } else { // back
+        if (!isFront) { arrow = '↓'; value = basePower; }
+        else { arrow = '↑'; value = 0; zero = true; }
+      }
+
+      const powerEl = card.querySelector('.power');
+      if (powerEl) {
+        powerEl.textContent = `${arrow}×${value}%`;
+        powerEl.style.color = zero ? '#ff6b6b' : '';
+      }
+
+      const posEl = card.querySelector('.pos');
+      if (posEl && posType === 'both') {
+        posEl.textContent = '◈';
+      }
+    }
+
+    function refreshAllPower() {
+      document.querySelectorAll('.tableau .card').forEach(updatePower);
+    }
+
+    // 空位占位元素：作为可放置目标
+    function makeDroppable(el) {
+      el.addEventListener('dragover', e => {
+        if (!dragSrc) return;
+        e.preventDefault();
+        el.classList.add('drag-over');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+      el.addEventListener('drop', e => {
+        e.preventDefault();
+        el.classList.remove('drag-over');
+        if (!dragSrc || dragSrc === el) return;
+
+        const srcParent = dragSrc.parentNode;
+        const dstParent = el.parentNode;
+
+        if (el.classList.contains('empty')) {
+          // 拖到空位：卡与空位直接交换节点，行内顺序严格保留
+          const srcMarker = document.createComment('src');
+          const dstMarker = document.createComment('dst');
+          srcParent.insertBefore(srcMarker, dragSrc);
+          dstParent.insertBefore(dstMarker, el);
+
+          srcParent.replaceChild(el, dragSrc);        // 空位放到源卡原位置
+          dstParent.replaceChild(dragSrc, dstMarker);  // 源卡放到空位原位置
+          srcMarker.remove();
+          dstMarker.remove();
+        } else {
+          // 拖到另一张卡：交换两个节点，各自回到对方原位置
+          const srcMarker = document.createComment('src');
+          const dstMarker = document.createComment('dst');
+          srcParent.insertBefore(srcMarker, dragSrc);
+          dstParent.insertBefore(dstMarker, el);
+
+          srcParent.replaceChild(el, dragSrc);        // 对方卡放到源卡原位置
+          dstParent.replaceChild(dragSrc, dstMarker);  // 源卡放到对方卡原位置
+          srcMarker.remove();
+          dstMarker.remove();
+        }
+        refreshAllPower();
+        dragSrc = null;
+      });
+    }
+
+    document.querySelectorAll('.tableau .empty').forEach(makeDroppable);
+
+    document.querySelectorAll('.tableau .card').forEach(card => {
+      makeDroppable(card);
+      card.setAttribute('draggable', 'true');
+
+      card.addEventListener('dragstart', e => {
+        dragSrc = card;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', '');
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        dragSrc = null;
+      });
+    });
+
+    // 初始按所在行刷新一次强度
+    refreshAllPower();
+
+    // ---- 界面切换 ----
+    document.getElementById('singleBtn').addEventListener('click', () => {
+      document.getElementById('startScreen').classList.remove('active');
+      document.getElementById('startScreen').style.display = 'none';
+      document.getElementById('levelSelect').classList.add('active');
+    });
+
+    document.getElementById('backBtn').addEventListener('click', () => {
+      document.getElementById('levelSelect').classList.remove('active');
+      document.getElementById('startScreen').style.display = 'flex';
+    });
+
+    // ---- 0.1.1 难度选中与核心计策 ----
+    const TACTICS = [
+      { icon: '🌴', name: '愿伤残护佑你', desc: '伤残造物羁绊计数+1，伤残秘境羁绊计数+1' },
+      { icon: '🌊', name: '凄惨渗透一切', desc: '渗透人羁绊计数+1，凄惨秘境羁绊计数+1' },
+      { icon: '💰', name: '后备储粮', desc: '获得6经验+12至现' },
+      { icon: '🃏', name: '亲妈发牌', desc: '开局获得的角色改为1个3星1费角色' },
+      { icon: '🃏', name: '亲爸补牌', desc: '升级时获得一张已有、未满星的牌。优先非1费角色。' },
+    ];
+
+    const difficultyBtn = document.getElementById('difficultyBtn');
+    const levelSelect = document.getElementById('levelSelect');
+    const tacticSelect = document.getElementById('tacticSelect');
+    const tacticCardsEl = document.getElementById('tacticCards');
+    const tacticConfirmBtn = document.getElementById('tacticConfirmBtn');
+
+    let selectedTacticIndex = -1;
+
+    // 选关界面的确定按钮（动态创建/移除）
+    let levelConfirmBtn = null;
+
+    difficultyBtn.addEventListener('click', () => {
+      difficultyBtn.classList.toggle('selected');
+      const selected = difficultyBtn.classList.contains('selected');
+
+      if (selected) {
+        if (!levelConfirmBtn) {
+          levelConfirmBtn = document.createElement('button');
+          levelConfirmBtn.className = 'confirm-btn';
+          levelConfirmBtn.type = 'button';
+          levelConfirmBtn.textContent = '确定';
+          levelConfirmBtn.addEventListener('click', startSingleGame);
+          levelSelect.appendChild(levelConfirmBtn);
+        }
+      } else if (levelConfirmBtn) {
+        levelConfirmBtn.remove();
+        levelConfirmBtn = null;
+      }
+    });
+
+    function startSingleGame() {
+      levelSelect.classList.remove('active');
+      if (levelConfirmBtn) { levelConfirmBtn.remove(); levelConfirmBtn = null; }
+      difficultyBtn.classList.remove('selected');
+      openTacticSelect();
+    }
+
+    function pickRandomTactics(n) {
+      const pool = TACTICS.slice();
+      const picked = [];
+      for (let i = 0; i < n && pool.length; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        picked.push(pool.splice(idx, 1)[0]);
+      }
+      return picked;
+    }
+
+    function openTacticSelect() {
+      selectedTacticIndex = -1;
+      const picked = pickRandomTactics(3);
+      tacticCardsEl.innerHTML = '';
+      picked.forEach((t, i) => {
+        const card = document.createElement('div');
+        card.className = 'tactic-card';
+        card.dataset.index = i;
+        card.innerHTML = `
+          <div class="tactic-icon">${t.icon}</div>
+          <div class="tactic-name">${t.name}</div>
+          <div class="tactic-divider"></div>
+          <div class="tactic-desc">${t.desc}</div>`;
+        card.addEventListener('click', () => selectTactic(i));
+        tacticCardsEl.appendChild(card);
+      });
+      tacticConfirmBtn.disabled = true;
+      tacticConfirmBtn.classList.remove('enabled');
+      tacticSelect.classList.add('active');
+    }
+
+    function selectTactic(i) {
+      selectedTacticIndex = i;
+      [...tacticCardsEl.children].forEach((c, k) => {
+        c.classList.toggle('selected', k === i);
+      });
+      tacticConfirmBtn.disabled = false;
+      tacticConfirmBtn.classList.add('enabled');
+    }
+
+    // ---- 0.1.2 进入游戏主界面 ----
+    const gameScreen = document.getElementById('gameScreen');
+    const gameExitBtn = document.getElementById('gameExitBtn');
+    const exitToast = document.getElementById('exitToast');
+
+    tacticConfirmBtn.addEventListener('click', () => {
+      if (selectedTacticIndex < 0) return;
+      tacticSelect.classList.remove('active');
+      gameScreen.classList.add('active');
+      resetGameState();
+      initGameScreen();
+    });
+
+    function initGameScreen() {
+      // 关卡进度：5 个圆点
+      const track = document.getElementById('stageTrack');
+      const states = ['cur', 'next', 'next', 'next', 'next'];
+      track.innerHTML = states.map((s, i) =>
+        (i > 0 ? '<span class="dot-line"></span>' : '') + `<span class="dot ${s}"></span>`
+      ).join('');
+
+      // 羁绊栏占位
+      const traits = [
+        { icon: '🌴', name: '伤残造物', need: '2/4' },
+        { icon: '🌊', name: '渗透人', need: '1/2' },
+      ];
+      document.getElementById('traitList').innerHTML = traits.map(t => `
+        <div class="trait-item">
+          <span class="trait-icon">${t.icon}</span>
+          <span>${t.name}</span>
+          <span>${t.need}</span>
+        </div>`).join('');
+
+      // 备战席 10 个空槽位
+      const benchRow = document.getElementById('benchRow');
+      benchRow.innerHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'bench-slot';
+        makeDropTarget(slot);
+        benchRow.appendChild(slot);
+      }
+
+      updateLevelBox();
+      updatePopDisplay();
+      updateShopProbDisplay();
+    }
+
+    // ---- 0.1.4 商店 / 至现 / D 牌 ----
+    const UNIT_POOL = [
+      { name: '伤残造物小兵', cost: 1, trait: '伤残造物', pos: 'both', frontPower: 120, backPower: 100, extra: '∅' },
+      { name: '渗透人小兵',   cost: 1, trait: '渗透人',   pos: 'both', frontPower: 100, backPower: 120, extra: '∅' },
+      { name: '狂战士小兵',   cost: 1, trait: '狂战士',   pos: 'both', frontPower: 110, backPower: 110, extra: '∅' },
+    ];
+
+    const COST_LIST = [1, 2, 3, 5, 7, 11];
+    const SHOP_PROB_TABLE = {
+      1:  [100, 0, 0, 0, 0, 0],
+      2:  [100, 0, 0, 0, 0, 0],
+      3:  [70, 30, 0, 0, 0, 0],
+      4:  [55, 40, 5, 0, 0, 0],
+      5:  [44, 45, 10, 1, 0, 0],
+      6:  [30, 50, 15, 5, 0, 0],
+      7:  [30, 29, 30, 10, 1, 0],
+      8:  [20, 10, 40, 25, 5, 0],
+      9:  [18, 7, 25, 40, 10, 0],
+      10: [15.7, 5, 20, 35, 25, 0.3],
+      11: [13.3, 3, 13, 30, 40, 0.7],
+      12: [13, 2, 8, 25, 50, 2],
+      13: [11, 1, 5, 20, 58, 5],
+      14: [10, 1, 5, 20, 49, 15],
+    };
+
+    function calcShopProb(level) {
+      const lv = Math.min(14, Math.max(1, level));
+      const base = SHOP_PROB_TABLE[lv].slice();
+
+      let c2 = 0, c3 = 0;
+      document.querySelectorAll('.bench-card').forEach(card => {
+        if (parseInt(card.dataset.cost, 10) === 11) {
+          const s = parseInt(card.dataset.stars, 10) || 1;
+          if (s === 2) c2++;
+          else if (s === 3) c3++;
+        }
+      });
+
+      let mult = 1 + 0.3 * c2 + 1 * c3;
+      mult = Math.min(mult, 4);
+      const old11 = base[5];
+      const new11 = old11 * mult;
+      const extra = new11 - old11;
+
+      if (extra > 1e-6) {
+        const excess = [];
+        let totalExcess = 0;
+        for (let i = 0; i < 5; i++) {
+          const e = Math.max(0, base[i] - 10);
+          excess.push(e);
+          totalExcess += e;
+        }
+        if (totalExcess > 0) {
+          const reduceTotal = Math.min(extra, totalExcess);
+          for (let i = 0; i < 5; i++) {
+            base[i] -= reduceTotal * (excess[i] / totalExcess);
+          }
+          base[5] = old11 + reduceTotal;
+        } else {
+          base[5] = old11;
+        }
+      } else {
+        base[5] = new11;
+      }
+      return base;
+    }
+
+
+    let state = {
+      gold: 7,
+      level: 3,
+      xp: 0,
+      shopOpen: false,
+      shopLocked: false,
+      shopCards: [],
+      streak: 0,
+    };
+
+    const shopWindow = document.getElementById('shopWindow');
+    const shopCardsEl = document.getElementById('shopCards');
+    const shopProbEl = document.getElementById('shopProb');
+    const lockBtn = document.getElementById('lockBtn');
+    const shopBoxBtn = document.getElementById('shopBox');
+
+    function updateGoldDisplay() {
+      shopBoxBtn.innerHTML = `商店<br>🔯${state.gold}`;
+    }
+
+    function xpNeeded(level) {
+      if (level >= 14) return Infinity;
+      if (level === 1) return 1;
+      if (level === 2) return 2;
+      if (level === 3) return 4;
+      if (level === 4) return 10;
+      return Math.round(2.5 * level * level - 22.5 * level + 65);
+    }
+
+    function updateLevelBox() {
+      const lvEl = document.getElementById('levelLv');
+      const buyEl = document.getElementById('levelBuyXp');
+      const xpEl = document.getElementById('levelXpBar');
+      if (!lvEl) return;
+      lvEl.textContent = `Lv.${state.level}`;
+      buyEl.textContent = '🔯4→4XP';
+      if (state.level >= 14) {
+        xpEl.textContent = 'MAX';
+      } else {
+        xpEl.textContent = `${state.xp}/${xpNeeded(state.level)}XP`;
+      }
+    }
+
+    function updatePopDisplay() {
+      const current = document.querySelectorAll('#frontRow .bench-card, #backRow .bench-card').length;
+      const el = document.getElementById('popBar');
+      if (el) el.textContent = `${current} / ${state.level}`;
+    }
+
+    function updateShopProbDisplay() {
+      const probs = calcShopProb(state.level);
+      shopProbEl.innerHTML = probs.map((p, i) => {
+        const cost = COST_LIST[i];
+        const txt = (Math.abs(p - Math.round(p)) < 1e-6 ? Math.round(p) : p.toFixed(1)) + '%C' + cost;
+        return `<span class="prob-c${cost}">${txt}</span>`;
+      }).join('  ');
+    }
+
+    function addXp(n) {
+      state.xp += n;
+      while (state.level < 14) {
+        const need = xpNeeded(state.level);
+        if (state.xp >= need) {
+          state.xp -= need;
+          state.level++;
+        } else break;
+      }
+      if (state.level >= 14) { state.level = 14; state.xp = 0; }
+      updateLevelBox();
+      updatePopDisplay();
+      updateShopProbDisplay();
+    }
+
+    document.getElementById('levelBtn').addEventListener('click', () => {
+      if (state.level >= 14) return;
+      if (state.gold < 4) return;
+      state.gold -= 4;
+      updateGoldDisplay();
+      addXp(4);
+    });
+
+    function resetGameState() {
+      // 至现重置
+      state.gold = 7;
+      state.level = 3;
+      state.xp = 0;
+      state.shopOpen = false;
+      state.shopLocked = false;
+      state.shopCards = [];
+      state.streak = 0;
+
+      // 商店窗口关闭、内容清空
+      shopWindow.classList.remove('open');
+      shopCardsEl.innerHTML = '';
+      shopProbEl.innerHTML = '';
+
+      // 出战席清空为 4 个空槽
+      ['frontRow', 'backRow'].forEach(id => {
+        const row = document.getElementById(id);
+        row.innerHTML = '<div class="empty"></div><div class="empty"></div><div class="empty"></div><div class="empty"></div>';
+        row.querySelectorAll('.empty').forEach(el => {
+          el.classList.add('bench-slot');
+          makeDropTarget(el);
+        });
+      });
+
+      // 备战席清空为 10 个空槽
+      const benchRow = document.getElementById('benchRow');
+      benchRow.innerHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'bench-slot';
+        makeDropTarget(slot);
+        benchRow.appendChild(slot);
+      }
+
+      // 关卡与血量重置
+      document.getElementById('stageNo').textContent = '1-1';
+      document.getElementById('gameHp').textContent = '100';
+      const track = document.getElementById('stageTrack');
+      const states = ['cur', 'next', 'next', 'next', 'next'];
+      track.innerHTML = states.map((s, i) =>
+        (i > 0 ? '<span class="dot-line"></span>' : '') + `<span class="dot ${s}"></span>`
+      ).join('');
+
+      // 羁绊栏重置
+      document.getElementById('traitList').innerHTML = '';
+
+      document.getElementById('resultScreen').classList.remove('active');
+      document.getElementById('statsScreen').classList.remove('active');
+      document.getElementById('finalScreen').classList.remove('active');
+      document.getElementById('boardArea').style.display = '';
+      document.getElementById('battlefieldWrap').style.display = 'none';
+
+      updateGoldDisplay();
+      updateLevelBox();
+      updatePopDisplay();
+      updateShopProbDisplay();
+    }
+
+    function rollShopCards() {
+      if (state.shopLocked) return;
+      const pool = UNIT_POOL.filter(u => u.cost === 1);
+      state.shopCards = Array.from({ length: 6 }, () => {
+        const u = pool[Math.floor(Math.random() * pool.length)];
+        return { ...u, sold: false };
+      });
+    }
+
+    function renderShop() {
+      shopCardsEl.innerHTML = '';
+      state.shopCards.forEach((u, i) => {
+        const card = document.createElement('div');
+        if (u.sold) {
+          card.className = 'shop-slot-empty';
+          card.innerHTML = '<span style="color:#35507f;font-size:12px;">已购买</span>';
+          shopCardsEl.appendChild(card);
+          return;
+        }
+        card.className = `shop-card cost${u.cost}`;
+        card.innerHTML = `
+          <span class="pos">${u.pos === 'both' ? '◈' : u.pos === 'front' ? '↑' : '↓'}</span>
+          <span class="stars">⭐</span>
+          <span class="name">${u.name}</span>
+          <span class="cost">COST${u.cost}</span>
+          <span class="trait">${u.trait}</span>
+          <span class="divider"></span>
+          <span class="extra">${u.extra}</span>`;
+        card.addEventListener('click', () => buyShopCard(i));
+        shopCardsEl.appendChild(card);
+      });
+
+      updateShopProbDisplay();
+      lockBtn.classList.toggle('locked', state.shopLocked);
+      lockBtn.textContent = state.shopLocked ? '已锁定' : '锁定';
+    }
+
+    function openShop() {
+      state.shopOpen = true;
+      shopWindow.classList.add('open');
+      if (state.shopCards.length === 0) rollShopCards();
+      renderShop();
+    }
+
+    function closeShop() {
+      state.shopOpen = false;
+      shopWindow.classList.remove('open');
+    }
+
+    shopBoxBtn.addEventListener('click', () => {
+      if (state.shopOpen) closeShop();
+      else openShop();
+    });
+
+    document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+
+    lockBtn.addEventListener('click', () => {
+      state.shopLocked = !state.shopLocked;
+      renderShop();
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      if (state.gold < 2) return;
+      state.gold -= 2;
+      state.shopLocked = false;
+      updateGoldDisplay();
+      rollShopCards();
+      renderShop();
+    });
+
+    // 购买：扣至现、商店卡消失、进备战席最左空位
+    function buyShopCard(i) {
+      const u = state.shopCards[i];
+      if (!u || u.sold) return;
+      if (state.gold < u.cost) return;
+
+      const benchRow = document.getElementById('benchRow');
+      const emptySlot = [...benchRow.children].find(el => el.classList.contains('bench-slot'));
+      if (!emptySlot) return;
+
+      state.gold -= u.cost;
+      u.sold = true;
+      updateGoldDisplay();
+
+      // 只把商店该槽替换为已购买占位，不重绘整排
+      const oldCard = shopCardsEl.children[i];
+      if (oldCard) {
+        const empty = document.createElement('div');
+        empty.className = 'shop-slot-empty';
+        empty.innerHTML = '<span style="color:#35507f;font-size:12px;">已购买</span>';
+        oldCard.replaceWith(empty);
+      }
+
+      const card = document.createElement('div');
+      card.className = `bench-card cost${u.cost}`;
+      card.dataset.pos = u.pos;
+      card.dataset.frontPower = u.frontPower;
+      card.dataset.backPower = u.backPower;
+      card.dataset.name = u.name;
+      card.dataset.cost = u.cost;
+      card.dataset.stars = '1';
+      card.innerHTML = `
+        <span class="b-pos">${u.pos === 'both' ? '◈' : u.pos === 'front' ? '↑' : '↓'}</span>
+        <span class="b-stars">⭐</span>
+        <span class="b-name">${u.name}</span>
+        <span class="b-cost">COST${u.cost}</span>
+        <span class="b-trait">${u.trait}</span>
+        <span class="b-divider"></span>
+        <span class="b-power">↑${u.frontPower}%|↓${u.backPower}%</span>`;
+      emptySlot.replaceWith(card);
+      makeBenchDraggable(card);
+      updateBenchPower(card);
+      tryMerge();
+    }
+
+    // 备战席/出战席拖拽（复用占位交换）
+    let benchDragSrc = null;
+
+    function swapNodes(a, b) {
+      const pa = a.parentNode, pb = b.parentNode;
+      const ma = document.createComment('a'), mb = document.createComment('b');
+      pa.insertBefore(ma, a);
+      pb.insertBefore(mb, b);
+      pa.replaceChild(b, a);
+      pb.replaceChild(a, mb);
+      ma.remove();
+      mb.remove();
+    }
+
+    function makeDropTarget(el) {
+      el.addEventListener('dragover', e => {
+        if (!benchDragSrc) return;
+        e.preventDefault();
+        el.classList.add('drag-over');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+      el.addEventListener('drop', e => {
+        e.preventDefault();
+        el.classList.remove('drag-over');
+        if (!benchDragSrc || benchDragSrc === el) return;
+
+        const fromBench = !!benchDragSrc.closest('#benchRow');
+        const toBoardSlot = !!el.closest('#frontRow, #backRow') && el.classList.contains('bench-slot');
+        if (fromBench && toBoardSlot) {
+          const current = document.querySelectorAll('#frontRow .bench-card, #backRow .bench-card').length;
+          if (current >= state.level) return;
+        }
+
+        swapNodes(benchDragSrc, el);
+        benchDragSrc = null;
+        tryMerge();
+      });
+    }
+
+    function starMult(stars) {
+      return Math.pow(1.5, (stars || 1) - 1);
+    }
+
+    function fmtPower(v) {
+      const r = Math.round(v * 10) / 10;
+      return Number.isInteger(r) ? String(r) : r.toFixed(1);
+    }
+
+    function updateBenchPower(card) {
+      const powerEl = card.querySelector('.b-power');
+      if (!powerEl) return;
+      const stars = parseInt(card.dataset.stars, 10) || 1;
+      const mult = starMult(stars);
+      const front = parseFloat(card.dataset.frontPower) * mult;
+      const back = parseFloat(card.dataset.backPower) * mult;
+
+      let inFrontRow = false, inBackRow = false;
+      let p = card.parentNode;
+      while (p && p !== document.body) {
+        if (p.id === 'frontRow') inFrontRow = true;
+        if (p.id === 'backRow') inBackRow = true;
+        p = p.parentNode;
+      }
+
+      if (inFrontRow) {
+        powerEl.textContent = `↑${fmtPower(front)}%`;
+      } else if (inBackRow) {
+        powerEl.textContent = `↓${fmtPower(back)}%`;
+      } else {
+        powerEl.textContent = `↑${fmtPower(front)}%|↓${fmtPower(back)}%`;
+      }
+    }
+
+    const MAX_STAR_BY_COST = { 1: 6, 2: 6, 3: 6, 5: 6, 7: 6, 11: 6 };
+
+    function getAllCards() {
+      const result = [];
+      document.querySelectorAll('#frontRow .bench-card').forEach(c => result.push(c));
+      document.querySelectorAll('#backRow .bench-card').forEach(c => result.push(c));
+      document.querySelectorAll('#benchRow .bench-card').forEach(c => result.push(c));
+      return result;
+    }
+
+    function cardStar(card) {
+      return parseInt(card.dataset.stars, 10) || 1;
+    }
+
+    function makeStars(n) {
+      return '⭐'.repeat(n);
+    }
+
+    function tryMerge() {
+      let merged = true;
+      while (merged) {
+        merged = false;
+        const cards = getAllCards();
+        const groups = {};
+        cards.forEach(c => {
+          const key = `${c.dataset.name}|${cardStar(c)}`;
+          (groups[key] = groups[key] || []).push(c);
+        });
+
+        for (const key in groups) {
+          const group = groups[key];
+          if (group.length < 3) continue;
+
+          const sample = group[0];
+          const cost = parseInt(sample.dataset.cost, 10) || 1;
+          const star = cardStar(sample);
+          const maxStar = MAX_STAR_BY_COST[cost] || 6;
+          if (star >= maxStar) continue;
+
+          // 按 前排→后排→备战席 的 DOM 顺序取最靠左的三张
+          const ordered = [];
+          document.querySelectorAll('#frontRow .bench-card').forEach(c => {
+            if (group.includes(c)) ordered.push(c);
+          });
+          document.querySelectorAll('#backRow .bench-card').forEach(c => {
+            if (group.includes(c)) ordered.push(c);
+          });
+          document.querySelectorAll('#benchRow .bench-card').forEach(c => {
+            if (group.includes(c)) ordered.push(c);
+          });
+
+          const keep = ordered[0];
+          const remove = ordered.slice(1, 3);
+
+          keep.dataset.stars = String(star + 1);
+          const starsEl = keep.querySelector('.b-stars');
+          if (starsEl) starsEl.textContent = makeStars(star + 1);
+
+          remove.forEach(c => {
+            const slot = document.createElement('div');
+            slot.className = 'bench-slot';
+            makeDropTarget(slot);
+            c.replaceWith(slot);
+          });
+
+          merged = true;
+          break;
+        }
+      }
+      document.querySelectorAll('.bench-card').forEach(updateBenchPower);
+      updatePopDisplay();
+    }
+
+    function makeBenchDraggable(card) {
+      card.setAttribute('draggable', 'true');
+      makeDropTarget(card);
+      card.addEventListener('dragstart', e => {
+        benchDragSrc = card;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', '');
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        benchDragSrc = null;
+        // 拖拽结束后按新位置刷新强度显示
+        document.querySelectorAll('.bench-card').forEach(updateBenchPower);
+      });
+      updateBenchPower(card);
+    }
+
+    // 出战席空位与备战席空位作为放置目标
+    document.querySelectorAll('#frontRow .empty, #backRow .empty').forEach(el => {
+      el.classList.add('bench-slot');
+      makeDropTarget(el);
+    });
+    document.getElementById('benchRow').addEventListener('dragover', e => {
+      if (benchDragSrc) e.preventDefault();
+    });
+
+    // 初始化至现显示
+    updateGoldDisplay();
+
+    // 退出提示
+    gameExitBtn.addEventListener('click', () => {
+      exitToast.classList.add('show');
+    });
+    document.getElementById('exitCancelBtn').addEventListener('click', () => {
+      exitToast.classList.remove('show');
+    });
+    document.getElementById('exitConfirmBtn').addEventListener('click', () => {
+      exitToast.classList.remove('show');
+      gameScreen.classList.remove('active');
+      const s = document.getElementById('startScreen');
+      s.style.display = '';
+      s.style.flexDirection = 'column';
+      s.classList.add('active');
+    });
+
+    // ============ 0.1.8 战斗系统 ============
+    const COMBAT_STATS = {
+      '伤残造物小兵': {
+        baseAtk: 20, baseDef: 0, baseHp: 100,
+        critRate: 5, critMult: 1.5,
+        attackInterval: 1.0, firepower: 1.0,
+        injuryLevel: 20, trait: '伤残造物',
+        frontPower: 120, backPower: 100,
+      },
+      '渗透人小兵': {
+        baseAtk: 20, baseDef: 4, baseHp: 100,
+        critRate: 25, critMult: 2,
+        attackInterval: 0.8, firepower: 1.0,
+        miseryValue: 100, trait: '渗透人',
+        frontPower: 100, backPower: 120,
+      },
+      '狂战士小兵': {
+        baseAtk: 34, baseDef: 0, baseHp: 100,
+        critRate: 120, critMult: 3,
+        attackInterval: 0.6, firepower: 1.0,
+        trait: '狂战士',
+        frontPower: 110, backPower: 110,
+      },
+    };
+
+    // 敌人池（当前只有 1 费，2 费卡待补）
+    const ENEMY_POOL = [
+      { name: '伤残造物小兵', cost: 1 },
+      { name: '渗透人小兵', cost: 1 },
+      { name: '狂战士小兵', cost: 1 },
+    ];
+    const ENEMY_BUDGET = { '1-1': 2, '1-2': 4, '1-3': 5, '1-4': 6, '1-5': 8 };
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateEnemyArmy(stageKey) {
+      const budget = ENEMY_BUDGET[stageKey] || 2;
+      const maxCost = (stageKey === '1-1' || stageKey === '1-2') ? 1 : 2;
+      const units = [];
+      let remaining = budget;
+      let guard = 0;
+      while (remaining > 0 && guard < 60) {
+        guard++;
+        const candidates = ENEMY_POOL.filter(u => u.cost <= maxCost && u.cost <= remaining);
+        if (candidates.length === 0) break;
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        let stars = 1;
+        if (remaining >= picked.cost * 9 && Math.random() < 0.1) stars = 3;
+        else if (remaining >= picked.cost * 3 && Math.random() < 0.35) stars = 2;
+        const price = picked.cost * (stars === 3 ? 9 : stars === 2 ? 3 : 1);
+        units.push({ ...picked, stars, originRow: Math.random() < 0.5 ? 'front' : 'back' });
+        remaining -= price;
+      }
+      return units;
+    }
+
+    function createCombatUnit(source, side, originRow, col, row) {
+      const stats = COMBAT_STATS[source.name];
+      if (!stats) return null;
+      const posMult = (originRow === 'front' ? stats.frontPower / 100 : stats.backPower / 100) * starMult(source.stars || 1);
+
+      let atk = stats.baseAtk * posMult;
+      let def = stats.baseDef * posMult;
+      let baseMaxHp = stats.baseHp * posMult;
+
+      let curInjury = 0;
+      if (stats.injuryLevel) {
+        atk *= Math.pow(stats.injuryLevel, -0.3);
+        def *= Math.pow(stats.injuryLevel, -0.25);
+        curInjury = stats.injuryLevel;
+      }
+
+      // 伤残额外生命上限：每级 +10%，永远空血
+      const totalMaxHp = stats.injuryLevel
+        ? baseMaxHp * (1 + stats.injuryLevel * 0.1)
+        : baseMaxHp;
+
+      const unit = {
+        name: source.name,
+        cost: source.cost,
+        trait: stats.trait,
+        stars: source.stars || 1,
+        side, originRow, col, row,
+        atk, def,
+        maxHp: totalMaxHp,
+        curHp: baseMaxHp,           // 伤残部分初始为空血
+        baseMaxHp,
+        critRate: stats.critRate,
+        critMult: stats.critMult,
+        attackInterval: stats.attackInterval,
+        firepower: stats.firepower,
+        injuryLevel: stats.injuryLevel || 0,
+        curInjury,
+        curMisery: stats.miseryValue || 0,
+        maxMisery: stats.miseryValue || 0,
+        attackTimer: 0,
+        dead: false,
+        curResource: 0,
+        maxResource: 0,
+        stats: {
+          damageDealt: 0,
+          damageTaken: 0,
+          healing: 0,
+          resourceReduced: 0,
+          resourceRestored: 0,
+        },
+      };
+      syncUnitResource(unit);
+      return unit;
+    }
+
+    function syncUnitResource(u) {
+      if (u.injuryLevel > 0) {
+        u.curResource = u.curInjury;
+        u.maxResource = u.injuryLevel;
+      } else if (u.maxMisery > 0) {
+        u.curResource = u.curMisery;
+        u.maxResource = u.maxMisery;
+      } else {
+        u.curResource = 0;
+        u.maxResource = 0;
+      }
+    }
+
+    let combatState = { running: false, units: [], lastTimestamp: 0, rafId: null };
+
+    function startCombat() {
+      if (combatState.running) return;
+      const stageKey = document.getElementById('stageNo').textContent;
+
+      const playerUnits = [];
+      ['frontRow', 'backRow'].forEach(rowId => {
+        const originRow = rowId === 'frontRow' ? 'front' : 'back';
+        const rowEl = document.getElementById(rowId);
+        [...rowEl.children].forEach((child, i) => {
+          if (!child.classList.contains('bench-card')) return;
+          playerUnits.push({
+            name: child.dataset.name,
+            cost: parseInt(child.dataset.cost, 10),
+            stars: parseInt(child.dataset.stars, 10) || 1,
+            originRow,
+            col: 2 + i,
+            row: originRow === 'front' ? 2 : 3,
+          });
+        });
+      });
+      if (playerUnits.length === 0) { alert('请先把角色放到出战席！'); return; }
+
+      const enemyArmy = generateEnemyArmy(stageKey);
+
+      const enemyPositions = shuffle([
+        { col: 2, row: 0 }, { col: 3, row: 0 }, { col: 4, row: 0 }, { col: 5, row: 0 },
+        { col: 2, row: 1 }, { col: 3, row: 1 }, { col: 4, row: 1 }, { col: 5, row: 1 },
+      ]);
+
+      const units = [];
+      playerUnits.forEach(pu => {
+        const u = createCombatUnit(pu, 'player', pu.originRow, pu.col, pu.row);
+        if (u) units.push(u);
+      });
+      enemyArmy.forEach((eu, i) => {
+        const pos = enemyPositions[i];
+        if (!pos) return;
+        const u = createCombatUnit(eu, 'enemy', eu.originRow, pos.col, pos.row);
+        if (u) units.push(u);
+      });
+
+      combatState.units = units;
+      combatState.running = true;
+      combatState.lastTimestamp = performance.now();
+
+      document.getElementById('boardArea').style.display = 'none';
+      document.getElementById('battlefieldWrap').style.display = 'block';
+
+      renderBattlefield();
+      combatState.rafId = requestAnimationFrame(combatLoop);
+    }
+
+    function combatLoop(timestamp) {
+      if (!combatState.running) return;
+      const dt = Math.min(0.1, (timestamp - combatState.lastTimestamp) / 1000);
+      combatState.lastTimestamp = timestamp;
+
+      combatState.units.forEach(u => {
+        if (u.dead) return;
+        u.attackTimer += dt;
+        while (u.attackTimer >= u.attackInterval) {
+          u.attackTimer -= u.attackInterval;
+          performAttack(u);
+          if (u.dead) break;
+        }
+      });
+
+      const alivePlayer = combatState.units.filter(u => u.side === 'player' && !u.dead).length;
+      const aliveEnemy  = combatState.units.filter(u => u.side === 'enemy'  && !u.dead).length;
+      if (alivePlayer === 0 || aliveEnemy === 0) {
+        endCombat(alivePlayer > 0);
+        return;
+      }
+      renderBattlefield();
+      combatState.rafId = requestAnimationFrame(combatLoop);
+    }
+
+    function performAttack(attacker) {
+      const enemies = combatState.units.filter(u => u.side !== attacker.side && !u.dead);
+      if (enemies.length === 0) return;
+
+      let target = enemies[0];
+      let minDist = Math.hypot(attacker.col - target.col, attacker.row - target.row);
+      for (let i = 1; i < enemies.length; i++) {
+        const d = Math.hypot(attacker.col - enemies[i].col, attacker.row - enemies[i].row);
+        if (d < minDist) { minDist = d; target = enemies[i]; }
+      }
+
+      showAttackArrow(attacker, target);
+
+      let dmg = attacker.atk;
+      if (Math.random() * 100 < attacker.critRate) dmg *= attacker.critMult;
+
+      if (attacker.trait === '伤残造物' && attacker.curHp > 0) {
+        const bonus = Math.log10(10 * attacker.baseMaxHp / attacker.curHp);
+        dmg *= bonus;
+      }
+
+      dmg *= 100 / (100 + target.def);
+
+      if (attacker.trait === '渗透人' && attacker.curMisery > 0 && target.curInjury > 0) {
+        const maxConsume = attacker.curMisery * attacker.firepower * 0.1;
+        const actual = Math.min(maxConsume, target.curInjury);
+        attacker.curMisery -= actual;
+        target.curInjury -= actual;
+        if (attacker.stats) attacker.stats.resourceReduced += actual * 2;
+        syncUnitResource(attacker);
+        syncUnitResource(target);
+      }
+
+      applyDamage(target, dmg, attacker);
+    }
+
+    function applyDamage(target, dmg, attacker) {
+      if (target.dead) return;
+      if (attacker && attacker.stats) attacker.stats.damageDealt += dmg;
+      if (target.stats) target.stats.damageTaken += dmg;
+      if (target.curHp > dmg) {
+        target.curHp -= dmg;
+      } else {
+        const excess = dmg - (target.curHp - 1);
+        if (target.curInjury > 0) {
+          const hpPerInjury = target.baseMaxHp * 0.01;
+          const needed = Math.ceil(excess / hpPerInjury);
+          if (target.curInjury >= needed) {
+            target.curInjury -= needed;
+            target.curHp = 1;
+            syncUnitResource(target);
+          } else {
+            target.curHp = 0;
+            target.dead = true;
+          }
+        } else {
+          target.curHp = 0;
+          target.dead = true;
+        }
+      }
+      if (target.curHp <= 0) target.dead = true;
+    }
+
+    function showAttackArrow(attacker, target) {
+      const bf = document.getElementById('battlefield');
+      const svg = document.getElementById('battleArrowsLayer');
+      const rect = bf.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+
+      const x1 = (attacker.col + 0.5) / 8 * rect.width;
+      const y1 = (attacker.row + 0.5) / 4 * rect.height;
+      const x2 = (target.col + 0.5) / 8 * rect.width;
+      const y2 = (target.row + 0.5) / 4 * rect.height;
+
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+      const ux = dx / len, uy = dy / len;
+      const px = -uy, py = ux;
+
+      const headBaseDist = Math.min(12, len * 0.4);
+      const hx = x2 - ux * headBaseDist;
+      const hy = y2 - uy * headBaseDist;
+
+      const pts = [
+        [x1 + px * 2, y1 + py * 2],
+        [hx + px * 3.5, hy + py * 3.5],
+        [hx + px * 7.5, hy + py * 7.5],
+        [x2, y2],
+        [hx - px * 7.5, hy - py * 7.5],
+        [hx - px * 3.5, hy - py * 3.5],
+        [x1 - px * 2, y1 - py * 2],
+      ].map(p => p.join(',')).join(' ');
+
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      poly.setAttribute('points', pts);
+      poly.setAttribute('fill', attacker.side === 'player' ? 'rgba(74,222,128,.85)' : 'rgba(255,107,107,.85)');
+      poly.setAttribute('class', 'attack-arrow');
+      svg.appendChild(poly);
+      setTimeout(() => poly.remove(), 300);
+    }
+
+    function renderBattlefield() {
+      const bf = document.getElementById('battleUnitsLayer');
+      bf.innerHTML = '';
+      combatState.units.forEach(u => {
+        if (u.dead) return;
+        const el = document.createElement('div');
+        el.className = `battle-unit ${u.side}`;
+        el.style.left = ((u.col + 0.5) / 8 * 100) + '%';
+        el.style.top  = ((u.row + 0.5) / 4 * 100) + '%';
+
+        const hpPct  = Math.max(0, Math.min(100, u.curHp / u.maxHp * 100));
+        const resPct = u.maxResource > 0
+          ? Math.max(0, Math.min(100, u.curResource / u.maxResource * 100))
+          : 0;
+
+        let resColor = '#6fbf73';
+        if (u.maxMisery > 0) resColor = '#8ad4f0';
+        else if (u.injuryLevel > 0) resColor = '#6fbf73';
+
+        const hasResource = u.maxResource > 0;
+        const resHtml = hasResource
+          ? `<div class="unit-resource-bar"><div class="unit-resource-fill" style="width:${resPct}%;background:${resColor}"></div></div>
+             <span class="unit-resource-text">${Math.ceil(u.curResource)}</span>`
+          : '';
+
+        el.innerHTML = `
+          <div class="unit-dot"></div>
+          <div class="unit-hp-bar"><div class="unit-hp-fill" style="width:${hpPct}%"></div></div>
+          <span class="unit-hp-text">${Math.ceil(u.curHp)}</span>
+          ${resHtml}
+          <div class="unit-name">${u.name}</div>
+          <div class="unit-stars">${'⭐'.repeat(u.stars)}</div>`;
+        bf.appendChild(el);
+      });
+    }
+
+    function endCombat(playerWon) {
+      combatState.running = false;
+      if (combatState.rafId) cancelAnimationFrame(combatState.rafId);
+
+      let countdown = 3;
+      const countdownEl = document.getElementById('battleCountdown');
+      countdownEl.textContent = `${playerWon ? '你赢了' : '你输了'}，${countdown}秒后结算。`;
+      countdownEl.classList.add('show');
+
+      const timer = setInterval(() => {
+        countdown--;
+        if (countdown > 0) {
+          countdownEl.textContent = `${playerWon ? '你赢了' : '你输了'}，${countdown}秒后结算。`;
+        } else {
+          clearInterval(timer);
+          countdownEl.classList.remove('show');
+          document.getElementById('boardArea').style.display = 'none';
+          document.getElementById('battlefieldWrap').style.display = 'none';
+          showResult(playerWon);
+        }
+      }, 1000);
+    }
+
+    function advanceStage() {
+      const stageEl = document.getElementById('stageNo');
+      const [major, minor] = stageEl.textContent.split('-').map(Number);
+      if (minor < 5) {
+        const nextMinor = minor + 1;
+        stageEl.textContent = `${major}-${nextMinor}`;
+        updateStageTrack(nextMinor - 1);
+      }
+    }
+
+    function updateStageTrack(currentIndex) {
+      const track = document.getElementById('stageTrack');
+      const states = [];
+      for (let i = 0; i < 5; i++) {
+        if (i < currentIndex) states.push('win');
+        else if (i === currentIndex) states.push('cur');
+        else states.push('next');
+      }
+      track.innerHTML = states.map((s, i) =>
+        (i > 0 ? '<span class="dot-line"></span>' : '') + `<span class="dot ${s}"></span>`
+      ).join('');
+    }
+
+    // ---- 0.1.10 结算 / 统计 / 最终 ----
+    let lastPlayerWon = false;
+    let lastResult = null;
+
+    function showResult(playerWon) {
+      lastPlayerWon = playerWon;
+      const hpEl = document.getElementById('gameHp');
+      const oldHp = parseInt(hpEl.textContent, 10) || 0;
+      const oldGold = state.gold;
+
+      let damage = 0;
+      let damageDetail = '无';
+
+      if (!playerWon) {
+        const enemies = combatState.units.filter(u => u.side === 'enemy');
+        let remaining = 0;
+        let recoverable = 0;
+        enemies.forEach(u => {
+          if (!u.dead) {
+            remaining += Math.max(0, u.curHp);
+            if (u.curInjury > 0) remaining += u.curInjury * u.baseMaxHp * 0.01;
+          }
+          recoverable += u.maxHp;
+        });
+        const extra = recoverable > 0 ? Math.ceil(5 * remaining / recoverable) : 0;
+        damage = 5 + extra;
+        damageDetail = `基础伤害 5<br>敌人剩余生命值 5×(${Math.ceil(remaining)}÷${Math.ceil(recoverable)})=${extra}`;
+      }
+
+      const newHp = oldHp - damage;
+      hpEl.textContent = newHp;
+
+      if (playerWon) state.streak = state.streak > 0 ? state.streak + 1 : 1;
+      else state.streak = state.streak < 0 ? state.streak - 1 : -1;
+
+      const interest = Math.min(10, Math.floor(oldGold / 5));
+      const streakReward = Math.abs(state.streak);
+      const totalGold = 5 + interest + streakReward;
+
+      state.gold += totalGold;
+      addXp(2);
+      updateGoldDisplay();
+
+      document.getElementById('resultTitle').textContent = playerWon ? '战斗胜利' : '战斗失败';
+      document.getElementById('resultTitle').className = 'result-title ' + (playerWon ? 'win' : 'lose');
+      document.getElementById('resultHpChange').textContent = `${oldHp}-${damage}→❤️${newHp}`;
+      document.getElementById('resultDamageDetail').innerHTML = damageDetail;
+      document.getElementById('resultReward').innerHTML = `你获得了<br>🔯${totalGold}至现<br>⬆️2经验`;
+      document.getElementById('resultGoldDetail').innerHTML =
+        `基础奖励 🔯5<br>` +
+        `利息（每5至现1点，上限50至现获得10点利息） 🔯${interest}<br>` +
+        `连胜/败（每1连胜或连败获得1至现） ${Math.abs(state.streak)}${state.streak > 0 ? '连胜' : '连败'}→🔯${streakReward}`;
+
+      lastResult = { playerWon, oldHp, damage, newHp, oldGold, totalGold, interest, streakReward };
+      document.getElementById('resultScreen').classList.add('active');
+    }
+
+    function confirmResult() {
+      document.getElementById('resultScreen').classList.remove('active');
+      const hp = parseInt(document.getElementById('gameHp').textContent, 10) || 0;
+
+      if (hp <= 0) { showFinal(false); return; }
+
+      const stage = document.getElementById('stageNo').textContent;
+      if (stage === '1-5') {
+        showFinal(true);
+        return;
+      }
+
+      advanceStage();
+      document.getElementById('boardArea').style.display = '';
+      document.getElementById('battlefieldWrap').style.display = 'none';
+
+      // 战后免费刷新商店（未锁定才刷）
+      rollShopCards();
+      if (state.shopOpen) renderShop();
+    }
+    
+    function showFinal(playerWon) {
+      const hp = parseInt(document.getElementById('gameHp').textContent, 10) || 0;
+      let title;
+      if (playerWon) {
+        let rating;
+        if (hp >= 100) rating = '夯爆了！！！';
+        else if (hp >= 85) rating = '夯';
+        else if (hp >= 70) rating = '顶级';
+        else if (hp >= 50) rating = '人上人';
+        else rating = 'NPC';
+        title = `你赢了！评级：${rating}`;
+      } else {
+        const rating = hp <= -50 ? '拉完了' : '拉';
+        title = `你输了。评级：${rating}`;
+      }
+      const el = document.getElementById('finalTitle');
+      el.textContent = title;
+      el.className = 'final-title ' + (playerWon ? 'win' : 'lose');
+      document.getElementById('resultScreen').classList.remove('active');
+      document.getElementById('finalScreen').classList.add('active');
+    }
+
+    function renderStats(statKey) {
+      document.querySelectorAll('.stats-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.stat === statKey);
+      });
+      const bars = document.getElementById('statsBars');
+      const units = combatState.units.slice();
+      units.sort((a, b) => (b.stats[statKey] || 0) - (a.stats[statKey] || 0));
+      const max = Math.max(1, ...units.map(u => u.stats[statKey] || 0));
+
+      bars.innerHTML = '';
+      if (units.every(u => !u.stats[statKey])) {
+        bars.innerHTML = '<div class="stats-empty">暂无数据</div>';
+        return;
+      }
+
+      units.forEach(u => {
+        const val = u.stats[statKey] || 0;
+        if (val <= 0) return;
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+        const posNo = (u.row + 1) * 10 + (u.col + 1);
+        row.innerHTML = `
+          <div class="stat-name ${u.side}">${u.name}(${posNo})</div>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${val / max * 100}%"></div></div>
+          <div class="stat-value">${Math.round(val * 10) / 10}</div>`;
+        bars.appendChild(row);
+      });
+    }
+
+    document.getElementById('resultConfirmBtn').addEventListener('click', confirmResult);
+    document.getElementById('statsBtn').addEventListener('click', () => {
+      document.getElementById('resultScreen').classList.remove('active');
+      document.getElementById('statsScreen').classList.add('active');
+      renderStats('damageDealt');
+    });
+    document.getElementById('statsBackBtn').addEventListener('click', () => {
+      document.getElementById('statsScreen').classList.remove('active');
+      document.getElementById('resultScreen').classList.add('active');
+    });
+    document.querySelectorAll('.stats-tab').forEach(btn => {
+      btn.addEventListener('click', () => renderStats(btn.dataset.stat));
+    });
+    document.getElementById('finalBackBtn').addEventListener('click', () => {
+      document.getElementById('finalScreen').classList.remove('active');
+      document.getElementById('gameScreen').classList.remove('active');
+      const s = document.getElementById('startScreen');
+      s.style.display = '';
+      s.style.flexDirection = 'column';
+      s.classList.add('active');
+      resetGameState();
+    });
+
+    document.getElementById('fightBtn').addEventListener('click', startCombat);
+  </script>
+</body>
+</html>

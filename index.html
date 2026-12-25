@@ -474,6 +474,37 @@
   .game-col-center { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
   .game-col-right { flex: 0 0 150px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 
+  /* 战斗排行榜 */
+  .board-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .board-tab {
+    flex: 1 1 45%;
+    height: 26px;
+    border-radius: 4px;
+    border: 1px solid #3f5f99;
+    background: #16264a;
+    color: #9fb6dd;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .board-tab.active { border-color: #ffd76a; color: #ffd76a; }
+  .board-list { display: flex; flex-direction: column; gap: 6px; }
+  .board-row { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+  .board-row .board-label { display: flex; justify-content: space-between; gap: 4px; }
+  .board-row .board-name.player { color: #6ee7a8; }
+  .board-row .board-name.enemy  { color: #ff7b7b; }
+  .board-row .board-val { color: #c9d8f2; }
+  .board-bar-track {
+    width: 100%;
+    height: 8px;
+    background: #0f1a33;
+    border: 1px solid #2e4675;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .board-bar-fill { height: 100%; width: 0; min-width: 2px; }
+
   /* 羁绊条目：菱形 + 长方形，长方形宽=菱形对角线 */
   .trait-item {
     position: relative;
@@ -823,6 +854,50 @@
   .stat-value { width: 70px; flex: 0 0 70px; color: #c9d8f2; font-size: 12px; }
   .stats-empty { color: #8fa6cc; font-size: 14px; text-align: center; padding: 20px; }
 
+  .roster-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: rgba(16, 29, 58, .7);
+    font-size: 13px;
+  }
+  .roster-row.dead { opacity: .5; }
+  .roster-name { width: 130px; flex: 0 0 130px; font-weight: bold; }
+  .roster-name.player { color: #6ee7a8; }
+  .roster-name.enemy  { color: #ff7b7b; }
+  .roster-status { width: 50px; flex: 0 0 50px; }
+  .roster-hp, .roster-res { flex: 1 1 0; color: #c9d8f2; }
+
+  /* 角色属性弹窗 */
+  .unit-info-popup {
+    position: fixed;
+    z-index: 900;
+    min-width: 190px;
+    max-width: 240px;
+    background: rgba(12, 20, 38, .97);
+    border: 2px solid #3f5f99;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #e8eefc;
+    box-shadow: 0 6px 20px rgba(0,0,0,.55);
+    display: none;
+  }
+  .unit-info-popup.show { display: block; }
+  .unit-info-popup .info-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffd76a;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #2e4675;
+    padding-bottom: 4px;
+  }
+  .unit-info-popup .info-row { display: flex; justify-content: space-between; gap: 10px; }
+  .unit-info-popup .info-row span:first-child { color: #8fa6cc; }
+
   /* ---------- 最终结算界面 ---------- */
   #finalScreen .final-title {
     font-size: 44px;
@@ -863,6 +938,29 @@
     height: 16px;
     border-radius: 50%;
   }
+  .unit-facing {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    height: 2px;
+    transform-origin: 0 50%;
+    pointer-events: none;
+  }
+  .unit-facing::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-left: 4px solid currentColor;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+  }
+  .battle-unit.player .unit-facing { color: #b6ffcf; background: #b6ffcf; }
+  .battle-unit.enemy  .unit-facing { color: #ffb0b0; background: #ffb0b0; }
   .battle-unit.player .unit-dot { background: #4ade80; box-shadow: 0 0 6px rgba(74,222,128,.6); }
   .battle-unit.enemy  .unit-dot { background: #ff6b6b; box-shadow: 0 0 6px rgba(255,107,107,.6); }
   .unit-hp-bar, .unit-resource-bar {
@@ -1003,6 +1101,39 @@
   .bench-card:active { cursor: grabbing; }
   .bench-card.dragging { opacity: .35; }
   .bench-card.drag-over, .bench-slot.drag-over, .board-row .empty.drag-over { outline: 2px solid #ffd76a; outline-offset: 2px; }
+  .drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 999;
+    opacity: .85;
+    transform: translate(-50%, -50%) scale(1.05);
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,.5));
+  }
+  .bench-slot.pop-full {
+    background: rgba(255, 80, 60, .22);
+    border-color: #ff5a3c;
+    position: relative;
+  }
+  .bench-slot.pop-full::after {
+    content: "🚫\A出战人数\A已达上限\A！！！";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    line-height: 1.25;
+    color: #ffb0a0;
+    white-space: pre;
+    text-align: center;
+    pointer-events: none;
+  }
+  .bench-slot.drag-over.pop-full,
+  .bench-card.drag-over,
+  .empty.drag-over {
+    outline: 2px solid #ff3b3b;
+    outline-offset: 2px;
+  }
+  .bench-card, .bench-slot, .board-row .empty { touch-action: none; user-select: none; -webkit-user-select: none; }
 </style>
 </head>
 <body>
@@ -1198,20 +1329,29 @@
       </div>
       <!-- 这里真的缺一个div么？？？ -->
 
-      <!-- 右：道具 & 装备 -->
+      <!-- 右：道具 & 装备 / 战斗排行榜 -->
       <div class="game-col-right">
-        <div class="area-label">道具</div>
-        <div class="item-area" id="itemArea">
-          <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        <div class="board-tabs" id="boardTabs" style="display:none;">
+          <button class="board-tab active" type="button" data-board="hp">剩余生命值</button>
+          <button class="board-tab" type="button" data-board="dealt">总输出</button>
+          <button class="board-tab" type="button" data-board="taken">总承伤</button>
+          <button class="board-tab" type="button" data-board="resource">总资源贡献</button>
         </div>
-        <div class="area-divider"></div>
-        <div class="area-label">装备</div>
-        <div class="equip-area" id="equipArea">
-          <div class="cell"></div><div class="cell"></div>
-          <div class="cell"></div><div class="cell"></div>
-          <div class="cell"></div><div class="cell"></div>
-          <div class="cell"></div><div class="cell"></div>
-        </div>
+        <div class="board-list" id="boardList" style="display:none;"></div>
+        <div id="rightPanelDefault">
+          <div class="area-label">道具</div>
+          <div class="item-area" id="itemArea">
+            <div class="cell"></div><div class="cell"></div><div class="cell"></div>
+          </div>
+          <div class="area-divider"></div>
+          <div class="area-label">装备</div>
+          <div class="equip-area" id="equipArea">
+            <div class="cell"></div><div class="cell"></div>
+            <div class="cell"></div><div class="cell"></div>
+            <div class="cell"></div><div class="cell"></div>
+            <div class="cell"></div><div class="cell"></div>
+          </div>
+        </div><!-- /#rightPanelDefault -->
       </div>
     </div>
 
@@ -1260,6 +1400,7 @@
   <!-- 0.1.10 数据统计界面 -->
   <div class="screen" id="statsScreen">
     <div class="stats-tabs">
+      <button class="stats-tab" type="button" data-stat="roster">生死簿</button>
       <button class="stats-tab" type="button" data-stat="damageDealt">输出</button>
       <button class="stats-tab" type="button" data-stat="damageTaken">承伤</button>
       <button class="stats-tab" type="button" data-stat="healing">治疗</button>
@@ -1288,6 +1429,8 @@
       </div>
     </div>
   </div>
+
+  <div class="unit-info-popup" id="unitInfoPopup"></div>
 
   <div class="toast" id="exitToast">
     <div>是否退出？你的游戏进度不会保留</div>
@@ -1872,6 +2015,10 @@
 
     // 备战席/出战席拖拽（复用占位交换）
     let benchDragSrc = null;
+    let dragGhost = null;
+    let dragStartX = 0, dragStartY = 0;
+    let dragActive = false;
+    let dragCurrentOver = null;
 
     function swapNodes(a, b) {
       const pa = a.parentNode, pb = b.parentNode;
@@ -1884,29 +2031,203 @@
       mb.remove();
     }
 
-    function makeDropTarget(el) {
-      el.addEventListener('dragover', e => {
-        if (!benchDragSrc) return;
-        e.preventDefault();
-        el.classList.add('drag-over');
-      });
-      el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
-      el.addEventListener('drop', e => {
-        e.preventDefault();
-        el.classList.remove('drag-over');
-        if (!benchDragSrc || benchDragSrc === el) return;
+    function clearDragOver() {
+      if (dragCurrentOver) {
+        dragCurrentOver.classList.remove('drag-over');
+        dragCurrentOver = null;
+      }
+    }
 
-        const fromBench = !!benchDragSrc.closest('#benchRow');
-        const toBoardSlot = !!el.closest('#frontRow, #backRow') && el.classList.contains('bench-slot');
+    function finishDrag(commit) {
+      if (!benchDragSrc) return;
+      const src = benchDragSrc;
+
+      if (dragGhost) { dragGhost.remove(); dragGhost = null; }
+      clearDragOver();
+      document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      document.querySelectorAll('.pop-full').forEach(el => el.classList.remove('pop-full'));
+      src.classList.remove('dragging');
+      document.body.style.userSelect = '';
+      document.body.style.webkitUserSelect = '';
+
+      if (commit && dragCurrentTarget && dragCurrentTarget !== src) {
+        const fromBench = !!src.closest('#benchRow');
+        const toBoardSlot = !!dragCurrentTarget.closest('#frontRow, #backRow') && dragCurrentTarget.classList.contains('bench-slot');
+        let allowed = true;
         if (fromBench && toBoardSlot) {
           const current = document.querySelectorAll('#frontRow .bench-card, #backRow .bench-card').length;
-          if (current >= state.level) return;
+          if (current >= state.level) allowed = false;
         }
+        if (allowed) {
+          swapNodes(src, dragCurrentTarget);
+          tryMerge();
+        }
+      }
 
-        swapNodes(benchDragSrc, el);
-        benchDragSrc = null;
-        tryMerge();
+      document.querySelectorAll('.bench-card').forEach(updateBenchPower);
+      benchDragSrc = null;
+      dragActive = false;
+      dragCurrentTarget = null;
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerCancel);
+    }
+
+    let dragCurrentTarget = null;
+
+    function onPointerMove(e) {
+      if (!benchDragSrc) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (!dragActive && Math.hypot(dx, dy) > 6) {
+        dragActive = true;
+        document.body.style.userSelect = 'none';
+        document.body.style.webkitUserSelect = 'none';
+        benchDragSrc.classList.add('dragging');
+
+        const fromBench = !!benchDragSrc.closest('#benchRow');
+        const current = document.querySelectorAll('#frontRow .bench-card, #backRow .bench-card').length;
+        if (fromBench && current >= state.level) {
+          document.querySelectorAll('#frontRow .bench-slot, #backRow .bench-slot').forEach(slot => {
+            if (!slot.classList.contains('bench-card')) slot.classList.add('pop-full');
+          });
+        }
+        dragGhost = benchDragSrc.cloneNode(true);
+        dragGhost.classList.add('drag-ghost');
+        dragGhost.classList.remove('dragging');
+        document.body.appendChild(dragGhost);
+      }
+      if (!dragActive) return;
+
+      if (dragGhost) {
+        dragGhost.style.left = e.clientX + 'px';
+        dragGhost.style.top = e.clientY + 'px';
+      }
+
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      let target = under ? under.closest('.bench-slot, .bench-card, .empty') : null;
+      if (target && target.closest('#frontRow, #backRow, #benchRow')) {
+        if (target !== dragCurrentTarget) {
+          document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+          dragCurrentTarget = target;
+          target.classList.add('drag-over');
+        }
+      } else {
+        document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+        dragCurrentTarget = null;
+      }
+      e.preventDefault();
+    }
+
+    function onPointerUp(e) {
+      finishDrag(true);
+    }
+
+    function onPointerCancel(e) {
+      finishDrag(false);
+    }
+
+    function makeBenchDraggable(card) {
+      card.style.touchAction = 'none';
+      card.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        benchDragSrc = card;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragActive = false;
+        dragCurrentTarget = null;
+        document.addEventListener('pointermove', onPointerMove, { passive: false });
+        document.addEventListener('pointerup', onPointerUp);
+        document.addEventListener('pointercancel', onPointerCancel);
       });
+      card.addEventListener('click', e => {
+        if (e.target.closest('button')) return;
+        showUnitInfo(card);
+      });
+      updateBenchPower(card);
+    }
+
+    function showUnitInfo(card) {
+      const name = card.dataset.name;
+      const stats = COMBAT_STATS[name];
+      if (!stats) return;
+
+      const stars = parseInt(card.dataset.stars, 10) || 1;
+      const mult = starMult(stars);
+      const frontP = parseFloat(card.dataset.frontPower) * mult;
+      const backP = parseFloat(card.dataset.backPower) * mult;
+      const inFront = !!card.closest('#frontRow');
+      const inBack = !!card.closest('#backRow');
+      const posMult = (inFront ? frontP : inBack ? backP : frontP) / 100;
+
+      const atk = stats.baseAtk * posMult;
+      const def = stats.baseDef * posMult;
+      const hp = stats.baseHp * posMult;
+      const totalHp = stats.injuryLevel ? hp * (1 + stats.injuryLevel * 0.1) : hp;
+
+      let rows = `
+        <div class="info-row"><span>名称</span><span>${name}</span></div>
+        <div class="info-row"><span>星级</span><span>${'⭐'.repeat(stars)}</span></div>
+        <div class="info-row"><span>COST</span><span>${card.dataset.cost}</span></div>
+        <div class="info-row"><span>职业</span><span>${stats.trait}</span></div>
+        <div class="info-row"><span>攻击</span><span>${atk.toFixed(1)}</span></div>
+        <div class="info-row"><span>防御</span><span>${def.toFixed(1)}</span></div>
+        <div class="info-row"><span>生命</span><span>${hp.toFixed(1)}</span></div>
+        <div class="info-row"><span>总血上限</span><span>${totalHp.toFixed(1)}</span></div>
+        <div class="info-row"><span>暴击</span><span>${stats.critRate}% / ×${stats.critMult}</span></div>
+        <div class="info-row"><span>攻击间隔</span><span>${stats.attackInterval}s</span></div>
+        <div class="info-row"><span>火力</span><span>${stats.firepower}</span></div>
+        <div class="info-row"><span>攻击范围</span><span>${stats.attackRange}m</span></div>
+        <div class="info-row"><span>移速倍率</span><span>${stats.moveSpeedMult}×</span></div>`;
+      if (stats.injuryLevel) rows += `<div class="info-row"><span>伤残等级</span><span>${stats.injuryLevel}</span></div>`;
+      if (stats.miseryValue) rows += `<div class="info-row"><span>凄惨值</span><span>${stats.miseryValue}</span></div>`;
+      rows += `<div class="info-row"><span>前排强度</span><span>↑${fmtPower(frontP)}%</span></div>
+               <div class="info-row"><span>后排强度</span><span>↓${fmtPower(backP)}%</span></div>`;
+
+      const popup = document.getElementById('unitInfoPopup');
+      popup.innerHTML = `<div class="info-title">${name} ${'⭐'.repeat(stars)}</div>${rows}`;
+      popup.classList.add('show');
+
+      const rect = card.getBoundingClientRect();
+      const pw = popup.offsetWidth, ph = popup.offsetHeight;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const gap = 8;
+
+      let left, top;
+      // 右 > 左 > 上 > 下
+      if (rect.right + gap + pw <= vw) {
+        left = rect.right + gap;
+        top = rect.top + rect.height / 2 - ph / 2;
+      } else if (rect.left - gap - pw >= 0) {
+        left = rect.left - gap - pw;
+        top = rect.top + rect.height / 2 - ph / 2;
+      } else if (rect.top - gap - ph >= 0) {
+        left = rect.left + rect.width / 2 - pw / 2;
+        top = rect.top - gap - ph;
+      } else {
+        left = rect.left + rect.width / 2 - pw / 2;
+        top = rect.bottom + gap;
+      }
+      left = Math.max(4, Math.min(vw - pw - 4, left));
+      top = Math.max(4, Math.min(vh - ph - 4, top));
+      popup.style.left = left + 'px';
+      popup.style.top = top + 'px';
+    }
+
+    function hideUnitInfo() {
+      document.getElementById('unitInfoPopup').classList.remove('show');
+    }
+
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#unitInfoPopup') && !e.target.closest('.bench-card')) {
+        hideUnitInfo();
+      }
+    });
+
+    function makeDropTarget(el) {
+      el.classList.add('bench-slot');
     }
 
     function starMult(stars) {
@@ -2016,24 +2337,6 @@
       updatePopDisplay();
     }
 
-    function makeBenchDraggable(card) {
-      card.setAttribute('draggable', 'true');
-      makeDropTarget(card);
-      card.addEventListener('dragstart', e => {
-        benchDragSrc = card;
-        card.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', '');
-      });
-      card.addEventListener('dragend', () => {
-        card.classList.remove('dragging');
-        benchDragSrc = null;
-        // 拖拽结束后按新位置刷新强度显示
-        document.querySelectorAll('.bench-card').forEach(updateBenchPower);
-      });
-      updateBenchPower(card);
-    }
-
     // 出战席空位与备战席空位作为放置目标
     document.querySelectorAll('#frontRow .empty, #backRow .empty').forEach(el => {
       el.classList.add('bench-slot');
@@ -2065,11 +2368,12 @@
     // ============ 0.1.8 战斗系统 ============
     const COMBAT_STATS = {
       '伤残造物小兵': {
-        baseAtk: 20, baseDef: 0, baseHp: 100,
+        baseAtk: 20, baseDef: 0, baseHp: 150,
         critRate: 5, critMult: 1.5,
         attackInterval: 1.0, firepower: 1.0,
-        injuryLevel: 20, trait: '伤残造物',
+        injuryLevel: 30, trait: '伤残造物',
         frontPower: 120, backPower: 100,
+        moveSpeedMult: 1.0, attackRange: 2.0,
       },
       '渗透人小兵': {
         baseAtk: 20, baseDef: 4, baseHp: 100,
@@ -2077,15 +2381,32 @@
         attackInterval: 0.8, firepower: 1.0,
         miseryValue: 100, trait: '渗透人',
         frontPower: 100, backPower: 120,
+        moveSpeedMult: 1.0, attackRange: 2.0,
       },
       '狂战士小兵': {
         baseAtk: 34, baseDef: 0, baseHp: 100,
-        critRate: 120, critMult: 3,
-        attackInterval: 0.6, firepower: 1.0,
+        critRate: 50, critMult: 1.75,
+        attackInterval: 0.7, firepower: 1.0,
         trait: '狂战士',
         frontPower: 110, backPower: 110,
+        moveSpeedMult: 1.2, attackRange: 3.0,
       },
     };
+
+    // ---- 0.1.14 战场尺寸与移动参数 ----
+    // 战场逻辑尺寸：100% 宽 = BATTLEFIELD_WIDTH_M 米，100% 高 = BATTLEFIELD_HEIGHT_M 米
+    // 想调战场“多大”就改这两个数；渲染仍按 8×4 百分比网格，距离换算自动跟随。
+    const BATTLEFIELD_WIDTH_M  = 100;
+    const BATTLEFIELD_HEIGHT_M = 50;
+    const CELL_W_M = BATTLEFIELD_WIDTH_M / 8;
+    const CELL_H_M = BATTLEFIELD_HEIGHT_M / 4;
+
+    const SPRINT_SPEED_MPS = 6.0;   // 1 倍冲刺速度
+    const JOG_SPEED_MPS    = 3.8;   // 1 倍慢跑速度
+    const SPRINT_ANGLE_DEG = 30;    // 面向与运动方向夹角小于此值用冲刺
+    const TURN_RATE_DEG_S  = 270;   // 转身角速度
+    const ATTACK_ARC_DEG   = 120;   // 默认攻击扇形角度
+    const STOP_DISTANCE_M  = 1.0;   // 自动移动到距最近敌人 1m 停下
 
     // 敌人池（当前只有 1 费，2 费卡待补）
     const ENEMY_POOL = [
@@ -2151,6 +2472,7 @@
         trait: stats.trait,
         stars: source.stars || 1,
         side, originRow, col, row,
+        birthCol: col, birthRow: row,
         atk, def,
         maxHp: totalMaxHp,
         curHp: baseMaxHp,           // 伤残部分初始为空血
@@ -2165,6 +2487,10 @@
         maxMisery: stats.miseryValue || 0,
         attackTimer: 0,
         dead: false,
+        facingDeg: side === 'player' ? -90 : 90, // 玩家朝北、敌人朝南
+        moveSpeedMult: stats.moveSpeedMult || 1,
+        attackRange: stats.attackRange || 2,
+        moving: false,
         curResource: 0,
         maxResource: 0,
         stats: {
@@ -2241,6 +2567,8 @@
 
       document.getElementById('boardArea').style.display = 'none';
       document.getElementById('battlefieldWrap').style.display = 'block';
+      showBattleBoard(true);
+      renderBoard(currentBoardTab);
 
       renderBattlefield();
       combatState.rafId = requestAnimationFrame(combatLoop);
@@ -2253,11 +2581,32 @@
 
       combatState.units.forEach(u => {
         if (u.dead) return;
-        u.attackTimer += dt;
-        while (u.attackTimer >= u.attackInterval) {
-          u.attackTimer -= u.attackInterval;
-          performAttack(u);
-          if (u.dead) break;
+
+        const nearest = findNearestEnemy(u);
+        if (!nearest) { u.moving = false; return; }
+
+        const { target, dist } = nearest;
+
+        if (dist > STOP_DISTANCE_M) {
+          // 朝最近敌人移动；面向跟随移动方向转向
+          const moveDirDeg = angleTo(u, target);
+          turnToward(u, moveDirDeg, dt);
+          moveUnitToward(u, target, dist, dt);
+        } else {
+          u.moving = false;
+        }
+
+        // 进入攻击范围且目标在扇形内才攻击
+        const d2 = cellDistanceM(u, target);
+        if (inAttackRange(u, target, d2)) {
+          u.attackTimer += dt;
+          while (u.attackTimer >= u.attackInterval) {
+            u.attackTimer -= u.attackInterval;
+            performAttack(u);
+            if (u.dead) break;
+          }
+        } else {
+          u.attackTimer = Math.min(u.attackTimer, u.attackInterval);
         }
       });
 
@@ -2268,19 +2617,87 @@
         return;
       }
       renderBattlefield();
+      renderBoard(currentBoardTab);
       combatState.rafId = requestAnimationFrame(combatLoop);
+    }
+
+    function cellDistanceM(a, b) {
+      const dx = (a.col - b.col) * CELL_W_M;
+      const dy = (a.row - b.row) * CELL_H_M;
+      return Math.hypot(dx, dy);
+    }
+
+    function angleDiff(a, b) {
+      let d = (a - b) % 360;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      return d;
+    }
+
+    function turnToward(unit, targetDeg, dt) {
+      const diff = angleDiff(targetDeg, unit.facingDeg);
+      const maxTurn = TURN_RATE_DEG_S * dt;
+      if (Math.abs(diff) <= maxTurn) unit.facingDeg = targetDeg;
+      else unit.facingDeg += Math.sign(diff) * maxTurn;
+      unit.facingDeg = ((unit.facingDeg % 360) + 360) % 360;
+    }
+
+    function findNearestEnemy(unit) {
+      const enemies = combatState.units.filter(u => u.side !== unit.side && !u.dead);
+      if (enemies.length === 0) return null;
+      let target = enemies[0];
+      let minDist = cellDistanceM(unit, target);
+      for (let i = 1; i < enemies.length; i++) {
+        const d = cellDistanceM(unit, enemies[i]);
+        if (d < minDist) { minDist = d; target = enemies[i]; }
+      }
+      return { target, dist: minDist };
+    }
+
+    function angleTo(unit, target) {
+      const dx = (target.col - unit.col) * CELL_W_M;
+      const dy = (target.row - unit.row) * CELL_H_M;
+      // 屏幕坐标 y 向下，角度以正北为 -90，顺时针为正
+      return Math.atan2(dy, dx) * 180 / Math.PI;
+    }
+
+    function moveUnitToward(unit, target, dist, dt) {
+      const moveDirDeg = angleTo(unit, target);
+      const facingDiff = Math.abs(angleDiff(moveDirDeg, unit.facingDeg));
+      const baseSpeed = facingDiff < SPRINT_ANGLE_DEG ? SPRINT_SPEED_MPS : JOG_SPEED_MPS;
+      const speed = baseSpeed * unit.moveSpeedMult;
+
+      const moveDist = Math.min(speed * dt, Math.max(0, dist - STOP_DISTANCE_M));
+      if (moveDist <= 0) { unit.moving = false; return; }
+
+      const dxM = (target.col - unit.col) * CELL_W_M;
+      const dyM = (target.row - unit.row) * CELL_H_M;
+      const len = Math.hypot(dxM, dyM) || 1;
+      unit.col += (dxM / len) * moveDist / CELL_W_M;
+      unit.row += (dyM / len) * moveDist / CELL_H_M;
+      unit.moving = true;
+    }
+
+    function inAttackRange(unit, target, dist) {
+      if (dist > unit.attackRange) return false;
+      const dir = angleTo(unit, target);
+      return Math.abs(angleDiff(dir, unit.facingDeg)) <= ATTACK_ARC_DEG / 2;
     }
 
     function performAttack(attacker) {
       const enemies = combatState.units.filter(u => u.side !== attacker.side && !u.dead);
       if (enemies.length === 0) return;
 
-      let target = enemies[0];
-      let minDist = Math.hypot(attacker.col - target.col, attacker.row - target.row);
-      for (let i = 1; i < enemies.length; i++) {
-        const d = Math.hypot(attacker.col - enemies[i].col, attacker.row - enemies[i].row);
-        if (d < minDist) { minDist = d; target = enemies[i]; }
+      let target = null;
+      let minDist = Infinity;
+      for (const e of enemies) {
+        const d = cellDistanceM(attacker, e);
+        if (d <= attacker.attackRange && inAttackRange(attacker, e, d) && d < minDist) {
+          minDist = d;
+          target = e;
+        }
       }
+      if (!target) return;
 
       showAttackArrow(attacker, target);
 
@@ -2316,7 +2733,7 @@
       } else {
         const excess = dmg - (target.curHp - 1);
         if (target.curInjury > 0) {
-          const hpPerInjury = target.baseMaxHp * 0.01;
+          const hpPerInjury = target.maxHp * 0.01;
           const needed = Math.ceil(excess / hpPerInjury);
           if (target.curInjury >= needed) {
             target.curInjury -= needed;
@@ -2401,6 +2818,7 @@
 
         el.innerHTML = `
           <div class="unit-dot"></div>
+          <div class="unit-facing" style="transform:rotate(${u.facingDeg}deg)"></div>
           <div class="unit-hp-bar"><div class="unit-hp-fill" style="width:${hpPct}%"></div></div>
           <span class="unit-hp-text">${Math.ceil(u.curHp)}</span>
           ${resHtml}
@@ -2409,6 +2827,70 @@
         bf.appendChild(el);
       });
     }
+
+    let currentBoardTab = 'hp';
+
+    function boardMetric(u, tab) {
+      if (tab === 'hp') return u.dead ? 0 : u.curHp / u.maxHp * 100;
+      if (tab === 'dealt') return u.stats.damageDealt + u.stats.healing;
+      if (tab === 'taken') return u.stats.damageTaken;
+      if (tab === 'resource') return u.stats.resourceReduced + u.stats.resourceRestored;
+      return 0;
+    }
+
+    function boardBarColor(u, tab) {
+      if (tab === 'hp') return u.side === 'player' ? '#4ade80' : '#ff6b6b';
+      if (tab === 'dealt') return u.stats.healing > u.stats.damageDealt ? '#4ade80' : '#ff6b4a';
+      if (tab === 'taken') return '#c9a8ff';
+      if (tab === 'resource') return u.stats.resourceReduced >= u.stats.resourceRestored ? '#8ad4f0' : '#ffffff';
+      return '#8fa6cc';
+    }
+
+    function renderBoard(tab) {
+      currentBoardTab = tab || currentBoardTab;
+      document.querySelectorAll('.board-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.board === currentBoardTab);
+      });
+      const list = document.getElementById('boardList');
+      const units = combatState.units.slice();
+
+      if (units.length === 0) {
+        list.innerHTML = '<div style="color:#8fa6cc;font-size:11px;padding:6px;">暂无数据</div>';
+        return;
+      }
+      const vals = units.map(u => ({ u, v: boardMetric(u, currentBoardTab) }));
+      vals.sort((a, b) => b.v - a.v);
+      const max = Math.max(1, ...vals.map(x => x.v));
+
+      list.innerHTML = '';
+      vals.forEach(({ u, v }) => {
+        let pct = currentBoardTab === 'hp' ? v : (v / max * 100);
+        if (!Number.isFinite(pct) || pct < 0) pct = 0;
+        if (pct > 100) pct = 100;
+        const row = document.createElement('div');
+        row.className = 'board-row';
+        row.innerHTML = `
+          <div class="board-label">
+            <span class="board-name ${u.side}">${u.name}(${(u.birthRow + 1) * 10 + (u.birthCol + 1)})</span>
+            <span class="board-val">${Math.round(v * 10) / 10}</span>
+          </div>
+          <div class="board-bar-track">
+            <div class="board-bar-fill" style="width:${Math.max(0, Math.min(100, pct))}%;background:${boardBarColor(u, currentBoardTab)}"></div>
+          </div>`;
+        list.appendChild(row);
+      });
+    }
+
+    function showBattleBoard(show) {
+      document.getElementById('boardTabs').style.display = show ? 'flex' : 'none';
+      document.getElementById('boardList').style.display = show ? 'flex' : 'none';
+      document.getElementById('rightPanelDefault').style.display = show ? 'none' : '';
+      if (show) renderBoard(currentBoardTab);
+    }
+
+    document.querySelectorAll('.board-tab').forEach(btn => {
+      btn.addEventListener('click', () => renderBoard(btn.dataset.board));
+    });
 
     function endCombat(playerWon) {
       combatState.running = false;
@@ -2428,6 +2910,7 @@
           countdownEl.classList.remove('show');
           document.getElementById('boardArea').style.display = 'none';
           document.getElementById('battlefieldWrap').style.display = 'none';
+          showBattleBoard(false);
           showResult(playerWon);
         }
       }, 1000);
@@ -2476,7 +2959,7 @@
         enemies.forEach(u => {
           if (!u.dead) {
             remaining += Math.max(0, u.curHp);
-            if (u.curInjury > 0) remaining += u.curInjury * u.baseMaxHp * 0.01;
+            if (u.curInjury > 0) remaining += u.curInjury * u.maxHp * 0.01;
           }
           recoverable += u.maxHp;
         });
@@ -2528,6 +3011,7 @@
       advanceStage();
       document.getElementById('boardArea').style.display = '';
       document.getElementById('battlefieldWrap').style.display = 'none';
+      showBattleBoard(false);
 
       // 战后免费刷新商店（未锁定才刷）
       rollShopCards();
@@ -2561,6 +3045,12 @@
         b.classList.toggle('active', b.dataset.stat === statKey);
       });
       const bars = document.getElementById('statsBars');
+
+      if (statKey === 'roster') {
+        renderRoster(bars);
+        return;
+      }
+
       const units = combatState.units.slice();
       units.sort((a, b) => (b.stats[statKey] || 0) - (a.stats[statKey] || 0));
       const max = Math.max(1, ...units.map(u => u.stats[statKey] || 0));
@@ -2576,7 +3066,7 @@
         if (val <= 0) return;
         const row = document.createElement('div');
         row.className = 'stat-row';
-        const posNo = (u.row + 1) * 10 + (u.col + 1);
+        const posNo = (u.birthRow + 1) * 10 + (u.birthCol + 1);
         row.innerHTML = `
           <div class="stat-name ${u.side}">${u.name}(${posNo})</div>
           <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${val / max * 100}%"></div></div>
@@ -2585,11 +3075,40 @@
       });
     }
 
+    function renderRoster(container) {
+      const units = combatState.units.slice();
+      units.sort((a, b) => {
+        if (a.dead !== b.dead) return a.dead ? 1 : -1;
+        if (a.side !== b.side) return a.side === 'player' ? -1 : 1;
+        return 0;
+      });
+
+      container.innerHTML = '';
+      if (units.length === 0) {
+        container.innerHTML = '<div class="stats-empty">暂无数据</div>';
+        return;
+      }
+
+      units.forEach(u => {
+        const row = document.createElement('div');
+        row.className = 'roster-row' + (u.dead ? ' dead' : '');
+        const resText = u.maxResource > 0
+          ? `${Math.ceil(u.curResource)} / ${u.maxResource}`
+          : '无';
+        row.innerHTML = `
+          <div class="roster-name ${u.side}">${u.name}</div>
+          <div class="roster-status">${u.dead ? '💀已阵亡' : '❤️存活'}</div>
+          <div class="roster-hp">HP ${u.dead ? 0 : Math.ceil(u.curHp)} / ${Math.ceil(u.maxHp)}</div>
+          <div class="roster-res">资源 ${resText}</div>`;
+        container.appendChild(row);
+      });
+    }
+
     document.getElementById('resultConfirmBtn').addEventListener('click', confirmResult);
     document.getElementById('statsBtn').addEventListener('click', () => {
       document.getElementById('resultScreen').classList.remove('active');
       document.getElementById('statsScreen').classList.add('active');
-      renderStats('damageDealt');
+      renderStats('roster');
     });
     document.getElementById('statsBackBtn').addEventListener('click', () => {
       document.getElementById('statsScreen').classList.remove('active');
